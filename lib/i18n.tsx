@@ -213,6 +213,17 @@ const dict = {
     en: "🔒 Protected area – Noah only.",
     ja: "🔒 ノア専用のエリアです。",
   },
+  adminRemember: { de: "Auf diesem Gerät angemeldet bleiben", en: "Stay logged in on this device", ja: "この端末でログインしたままにする" },
+  adminRememberHint: {
+    de: "Nur auf Noahs eigenem Gerät anhaken – dann reicht künftig ein Tipp aufs ⚙️ Zahnrad.",
+    en: "Only tick this on Noah's own device – then a tap on the ⚙️ gear is enough from now on.",
+    ja: "ノアの自分の端末だけでチェックしてね。次からは⚙️をタップするだけで入れます。",
+  },
+  adminRemembered: {
+    de: "Dieses Gerät bleibt angemeldet. Über „Abmelden“ kannst du das jederzeit beenden.",
+    en: "This device stays logged in. Use “Log out” to end that at any time.",
+    ja: "この端末はログインしたままです。「ログアウト」でいつでもやめられます。",
+  },
   adminTooMany: {
     de: "Zu viele Versuche. Bitte warte eine Minute.",
     en: "Too many attempts. Please wait a minute.",

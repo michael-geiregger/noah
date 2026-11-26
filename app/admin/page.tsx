@@ -25,7 +25,10 @@ export default function AdminPage() {
     api.isAdmin().then(setAdmin).catch(() => setAdmin(false));
   }, [api]);
 
-  useAutoLogout(!!admin, async () => {
+  const [remember, setRemember] = useState(false);
+  useEffect(() => setRemember(readRemember()), [admin]);
+
+  useAutoLogout(!!admin && !remember, async () => {
     await api.logout();
     notifyAdminChanged();
     setTimedOut(true);
@@ -66,6 +69,7 @@ export default function AdminPage() {
           <button
             className="btn secondary small"
             onClick={async () => {
+              writeRemember(false);
               await api.logout();
               notifyAdminChanged();
               setAdmin(false);
@@ -76,6 +80,7 @@ export default function AdminPage() {
         </div>
       </div>
       {api.mode === "demo" && <p className="muted">{t("adminDemoHint")}</p>}
+      {remember && <p className="muted" style={{ marginTop: 0 }}>📌 {t("adminRemembered")}</p>}
       <div className="tabs">
         {tabs.map((tb) => (
           <button key={tb.key} className={tab === tb.key ? "on" : ""} onClick={() => setTab(tb.key)}>
@@ -101,6 +106,7 @@ function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<false | "wrong" | "network" | "server-unreachable">(false);
   const [busy, setBusy] = useState(false);
+  const [stay, setStay] = useState(true);
   const [lockedUntil, setLockedUntil] = useState(0);
   const fails = useRef(0);
 
@@ -111,7 +117,10 @@ function Login({ onDone }: { onDone: () => void }) {
     setError(false);
     try {
       await api.login(email, password);
-      if (await api.isAdmin()) onDone();
+      if (await api.isAdmin()) {
+        writeRemember(stay);
+        onDone();
+      }
       else {
         await api.logout();
         setError("wrong");
@@ -147,6 +156,14 @@ function Login({ onDone }: { onDone: () => void }) {
           {t("adminPassword")}
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         </label>
+        <label className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start", fontWeight: 700 }}>
+          <input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} style={{ marginTop: 5 }} />
+          <span>
+            📌 {t("adminRemember")}
+            <br />
+            <span className="muted" style={{ fontWeight: 400, fontSize: "0.9rem" }}>{t("adminRememberHint")}</span>
+          </span>
+        </label>
         {error && !locked && (
           <p className="err">{error === "network" ? t("accNetwork") : error === "server-unreachable" ? t("accServerDown") : t("adminWrong")}</p>
         )}
@@ -160,6 +177,22 @@ function Login({ onDone }: { onDone: () => void }) {
 }
 
 const IDLE_MS = 30 * 60 * 1000;
+const REMEMBER_KEY = "tpwe-admin-remember";
+
+/** Bleibt dieses Gerät angemeldet (keine Auto-Abmeldung)? */
+function readRemember() {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeRemember(on: boolean) {
+  try {
+    if (on) localStorage.setItem(REMEMBER_KEY, "1");
+    else localStorage.removeItem(REMEMBER_KEY);
+  } catch {}
+}
 
 /** Meldet nach 30 Minuten ohne Klicken/Tippen automatisch ab. */
 function useAutoLogout(active: boolean, onTimeout: () => void) {
