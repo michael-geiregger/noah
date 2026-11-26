@@ -14,7 +14,9 @@ import type {
   Order,
   Product,
   Profile,
+  PromoCode,
   Rating,
+  RedeemResult,
   Redemption,
   Reward,
   Video,
@@ -192,7 +194,7 @@ export function createSupabaseApi(url: string, anonKey: string): DataApi {
       const session = await me();
       if (!session) return null;
       return check(
-        await sb.from("memberships").select("user_id, paid_at, amount_cents, source").eq("user_id", session.user.id).maybeSingle(),
+        await sb.from("memberships").select("*").eq("user_id", session.user.id).maybeSingle(),
       ) as Membership | null;
     },
     async startCheckout(lang) {
@@ -289,10 +291,28 @@ export function createSupabaseApi(url: string, anonKey: string): DataApi {
       return callApi<CallJoin>("/api/funkraum", { kind, lang, requestId });
     },
 
+    async redeemCode(code) {
+      const { data, error } = await sb.rpc("redeem_code", { p_code: code });
+      if (error) throw new Error(/too-many-attempts/.test(error.message) ? "too-many-attempts" : error.message);
+      return data as RedeemResult;
+    },
+    async listPromoCodes() {
+      return check(await sb.from("promo_codes").select("*").order("created_at", { ascending: false })) as PromoCode[];
+    },
+    async createPromoCode(c) {
+      check(await sb.from("promo_codes").insert(c));
+    },
+    async setPromoCodeActive(code, active) {
+      check(await sb.from("promo_codes").update({ active }).eq("code", code));
+    },
+    async deletePromoCode(code) {
+      check(await sb.from("promo_codes").delete().eq("code", code));
+    },
+
     async listMembers() {
       const [profiles, memberships] = await Promise.all([
         sb.from("profiles").select("*").order("created_at", { ascending: false }),
-        sb.from("memberships").select("user_id, paid_at, amount_cents, source"),
+        sb.from("memberships").select("*"),
       ]);
       const byUser = new Map((check(memberships) as Membership[]).map((m) => [m.user_id, m]));
       return (check(profiles) as Profile[]).map((p): Member => ({ ...p, membership: byUser.get(p.id) ?? null }));

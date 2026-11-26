@@ -73,8 +73,21 @@ export type Membership = {
   user_id: string;
   paid_at: string;
   amount_cents: number;
-  source: "stripe" | "admin";
+  source: "stripe" | "admin" | "code";
+  promo_code?: string | null;
 };
+
+export type PromoCode = {
+  code: string;
+  created_at: string;
+  note?: string | null;
+  max_uses: number;
+  uses: number;
+  active: boolean;
+  expires_at?: string | null;
+};
+
+export type RedeemResult = "ok" | "invalid" | "already-member";
 
 export type Member = Profile & { membership: Membership | null };
 
@@ -219,6 +232,13 @@ export interface DataApi {
   deleteCallRequest(id: string): Promise<void>;
   /** Persönlicher Zutritt zum Video-Raum (nur zu den erlaubten Zeiten) */
   joinCall(kind: "group" | "private", lang: string, requestId?: string): Promise<CallJoin>;
+
+  // Gutschein-Codes
+  redeemCode(code: string): Promise<RedeemResult>;
+  listPromoCodes(): Promise<PromoCode[]>;
+  createPromoCode(c: { code: string; note: string | null; max_uses: number; expires_at: string | null }): Promise<void>;
+  setPromoCodeActive(code: string, active: boolean): Promise<void>;
+  deletePromoCode(code: string): Promise<void>;
 
   // Admin: Mitglieder
   listMembers(): Promise<Member[]>;

@@ -53,7 +53,9 @@ export function AdminMembers() {
                   ` · 💎 ${new Date(m.membership.paid_at).toLocaleDateString(lang)} (${
                     m.membership.source === "stripe"
                       ? `${t("memPaidStripe")}, ${formatPrice(m.membership.amount_cents / 100, lang)}`
-                      : t("memPaidAdmin")
+                      : m.membership.source === "code"
+                        ? `🎟️ ${t("memPaidCode")} ${m.membership.promo_code ?? ""}`
+                        : t("memPaidAdmin")
                   })`}
               </div>
             </div>

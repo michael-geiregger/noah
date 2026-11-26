@@ -18,6 +18,7 @@
 | 📌 Erfinder-Pinnwand | DELUXE: Ideen teilen – jeder Beitrag erscheint erst nach Noahs Freigabe |
 | 📡 Funkraum | DELUXE: Video-Treffen jeden Samstag 13:00–13:30 (Wiener Zeit), Noah ist Chef und kann stummschalten/entfernen |
 | 📞 Privat-Gespräch | DELUXE: nur auf Anfrage – Noah bestätigt und legt die Uhrzeit fest, ein Erwachsener muss dabei sein |
+| 🎟️ Gutschein-Codes | DELUXE kostenlos per Code: Noah erstellt Codes (z. B. „für Oma“, 1× oder mehrfach nutzbar, optional mit Ablaufdatum) |
 | 🔧 Admin | Erfindungen und Videos anlegen, Bestellungen bearbeiten, Kommentare freigeben, Mitglieder verwalten |
 
 **Frei vs. DELUXE:** Spielen, Shop (ansehen, bestellen, bewerten, kommentieren) und Videos sind für alle frei.
@@ -92,7 +93,7 @@ Tipp: ein langes Passwort aus mehreren Wörtern wählen, z. B. `Rakete-Mond-Hebe
 Vorher die Platzhalter auf `/rechtliches` (Impressum, AGB, Widerruf, Datenschutz) ausfüllen.
 
 ### 4. DELUXE-Extras und Bezahlpflicht einrichten
-1. **Supabase → SQL Editor**: `supabase/extras.sql` einfügen → *Run* (oder alles auf einmal: `supabase/setup-deluxe.sql`).
+1. **Supabase → SQL Editor**: `supabase/extras.sql` und `supabase/gutschein.sql` einfügen → *Run* (oder alles auf einmal: `supabase/setup-deluxe.sql`).
    Falls ihr früher `paywall.sql` ausgeführt habt: `supabase/normal-frei.sql` ausführen (macht Shop & Videos wieder für alle frei).
 2. **Professor Zahnrad**: auf <https://platform.claude.com> ein Konto anlegen, Guthaben aufladen
    (z. B. 5 $ reichen für sehr viele Kinderfragen), unter *API Keys* einen Schlüssel erstellen.

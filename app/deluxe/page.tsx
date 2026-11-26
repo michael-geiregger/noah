@@ -50,12 +50,8 @@ function Deluxe() {
     api
       .confirmCheckout(sessionId)
       .then(async (ok) => {
-        if (ok) {
-          setState("welcome");
-          jingle([523, 659, 784, 1047, 1319]);
-          await reload();
-          notifyAuthChanged();
-        } else {
+        if (ok) await welcome();
+        else {
           setState("idle");
           setError("dlxNotPaid");
         }
@@ -65,6 +61,14 @@ function Deluxe() {
         setError("dlxNotPaid");
       });
   }, [sessionId, profile, api, reload]);
+
+  const welcome = async () => {
+    setState("welcome");
+    jingle([523, 659, 784, 1047, 1319]);
+    await reload();
+    notifyAuthChanged();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const buy = async () => {
     setError(null);
@@ -165,6 +169,7 @@ function Deluxe() {
                   💎 {state === "redirecting" ? t("dlxRedirecting") : `${t("dlxBuy")} · ${formatPrice(10.5, lang)}`}
                 </button>
                 <p className="muted" style={{ margin: 0, fontSize: "0.85rem", textAlign: "center" }}>🔒 Stripe</p>
+                <CodeBox onDone={welcome} />
               </div>
             )}
           </>
@@ -172,5 +177,50 @@ function Deluxe() {
         {error && <p className="err">{t(error)}</p>}
       </div>
     </>
+  );
+}
+
+function CodeBox({ onDone }: { onDone: () => Promise<void> }) {
+  const { t } = useI18n();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<DictKey | null>(null);
+
+  const redeem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await getApi().redeemCode(code);
+      if (result === "invalid") setError("codeInvalid");
+      else await onDone();
+    } catch (err) {
+      setError(err instanceof Error && err.message === "too-many-attempts" ? "codeTooMany" : "errorGeneric");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="code-box" onSubmit={redeem}>
+      <strong>🎟️ {t("codeTitle")}</strong>
+      <span className="muted" style={{ fontSize: "0.9rem" }}>{t("codeSub")}</span>
+      <div className="row" style={{ flexWrap: "nowrap" }}>
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          placeholder="TPWE-XXXX-XXXX"
+          maxLength={32}
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          style={{ flex: 1, minWidth: 0, fontFamily: "ui-monospace, monospace", letterSpacing: "0.05em" }}
+        />
+        <button className="btn" disabled={busy || code.trim().length < 4}>
+          {t("codeRedeem")}
+        </button>
+      </div>
+      {error && <span className="err">{t(error)}</span>}
+    </form>
   );
 }

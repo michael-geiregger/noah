@@ -62,6 +62,7 @@ export default function CheckPage() {
       ["profiles", "deluxe.sql", "Erfinder-Ausweis & DELUXE"],
       ["game_results", "extras.sql", "Bestenliste, Taler, Pinnwand, Professor"],
       ["call_requests", "funkraum.sql", "Funkraum"],
+      ["promo_codes", "gutschein.sql", "Gutschein-Codes"],
     ];
     for (const [table, file, what] of tables) {
       const exists = await tableExists(table).catch(() => false);

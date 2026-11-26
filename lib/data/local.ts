@@ -14,6 +14,7 @@ import type {
   Order,
   Product,
   Profile,
+  PromoCode,
   Rating,
   Redemption,
   Reward,
@@ -39,6 +40,7 @@ type Db = {
   posts?: BoardPost[];
   aiQuestions?: AiQuestion[];
   calls?: CallRequest[];
+  codes?: PromoCode[];
 };
 
 const DEMO_REWARDS: Omit<Reward, "id" | "created_at">[] = [
@@ -457,6 +459,39 @@ export function createLocalApi(): DataApi {
     },
     async joinCall() {
       throw new Error("demo-video");
+    },
+
+    async redeemCode(input) {
+      const db = load();
+      const me = currentUser(db);
+      if (!me) throw new Error("not-logged-in");
+      if (db.memberships?.some((m) => m.user_id === me.id)) return "already-member";
+      const code = input.replace(/\s/g, "").toUpperCase();
+      const c = db.codes?.find((x) => x.code === code);
+      if (!c || !c.active || c.uses >= c.max_uses || (c.expires_at && c.expires_at < now())) return "invalid";
+      c.uses += 1;
+      (db.memberships ??= []).push({ user_id: me.id, paid_at: now(), amount_cents: 0, source: "code", promo_code: code });
+      save(db);
+      return "ok";
+    },
+    async listPromoCodes() {
+      return [...(load().codes ?? [])].sort(byNewest);
+    },
+    async createPromoCode(c) {
+      const db = load();
+      if (db.codes?.some((x) => x.code === c.code)) throw new Error("duplicate");
+      (db.codes ??= []).push({ ...c, created_at: now(), uses: 0, active: true });
+      save(db);
+    },
+    async setPromoCodeActive(code, active) {
+      const db = load();
+      db.codes = (db.codes ?? []).map((c) => (c.code === code ? { ...c, active } : c));
+      save(db);
+    },
+    async deletePromoCode(code) {
+      const db = load();
+      db.codes = (db.codes ?? []).filter((c) => c.code !== code);
+      save(db);
     },
 
     async listMembers() {

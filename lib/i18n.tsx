@@ -582,6 +582,26 @@ const dict = {
   admPickTime: { de: "Uhrzeit festlegen", en: "Set time", ja: "時間をきめる" },
   admWish: { de: "Wunsch", en: "Wish", ja: "きぼう" },
 
+  // Gutschein-Codes
+  codeTitle: { de: "Gutschein-Code?", en: "Voucher code?", ja: "クーポンコードがある？" },
+  codeSub: { de: "Mit einem Code von Noah bekommst du DELUXE kostenlos.", en: "With a code from Noah you get DELUXE for free.", ja: "ノアのコードがあれば、デラックスが無料になるよ。" },
+  codeRedeem: { de: "Einlösen", en: "Redeem", ja: "使う" },
+  codeInvalid: { de: "Dieser Code gilt leider nicht (falsch, abgelaufen oder schon benutzt).", en: "This code isn't valid (wrong, expired or already used).", ja: "このコードは使えません（まちがい・期限切れ・使用済み）。" },
+  codeTooMany: { de: "Zu viele Versuche. Bitte warte eine Stunde.", en: "Too many attempts. Please wait an hour.", ja: "ためしすぎです。1時間まってね。" },
+  admCodes: { de: "Gutscheine", en: "Vouchers", ja: "クーポン" },
+  admNewCode: { de: "Neuen Code erstellen", en: "Create new code", ja: "新しいコードを作る" },
+  admCodeNote: { de: "Für wen? (z. B. für Oma)", en: "For whom? (e.g. for Grandma)", ja: "だれのため？（れい：おばあちゃん）" },
+  admCodeUses: { de: "Wie oft nutzbar?", en: "How many uses?", ja: "何回使える？" },
+  admCodeExpires: { de: "Gültig bis (freiwillig)", en: "Valid until (optional)", ja: "有効期限（なくてもOK）" },
+  admCodeUsed: { de: "benutzt", en: "used", ja: "使用" },
+  admCodeCopy: { de: "Kopieren", en: "Copy", ja: "コピー" },
+  admCodeCopied: { de: "Kopiert! ✅", en: "Copied! ✅", ja: "コピーしたよ！✅" },
+  admCodeOff: { de: "Deaktivieren", en: "Deactivate", ja: "無効にする" },
+  admCodeOn: { de: "Aktivieren", en: "Activate", ja: "有効にする" },
+  admCodeExpired: { de: "abgelaufen", en: "expired", ja: "期限切れ" },
+  admNoCodes: { de: "Noch keine Codes.", en: "No codes yet.", ja: "まだコードはないよ。" },
+  memPaidCode: { de: "mit Gutschein", en: "with voucher", ja: "クーポンで" },
+
   // Rechtliches
   legalTitle: { de: "Rechtliches", en: "Legal", ja: "法的情報" },
 } satisfies Record<string, Tri>;

@@ -5,12 +5,13 @@ import { getApi, type Challenge, type GameName, type Reward } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
 import { useData } from "@/lib/useData";
 
-type Sub = "challenges" | "taler" | "board" | "professor";
+type Sub = "codes" | "challenges" | "taler" | "board" | "professor";
 
 export function AdminDeluxe() {
   const { t } = useI18n();
-  const [sub, setSub] = useState<Sub>("challenges");
+  const [sub, setSub] = useState<Sub>("codes");
   const subs: { key: Sub; label: string }[] = [
+    { key: "codes", label: `🎟️ ${t("admCodes")}` },
     { key: "challenges", label: `🎯 ${t("admChallenges")}` },
     { key: "taler", label: `🪙 ${t("admTalerShop")}` },
     { key: "board", label: `📌 ${t("admBoard")}` },
@@ -25,11 +26,131 @@ export function AdminDeluxe() {
           </button>
         ))}
       </div>
+      {sub === "codes" && <Codes />}
       {sub === "challenges" && <Challenges />}
       {sub === "taler" && <TalerShop />}
       {sub === "board" && <Board />}
       {sub === "professor" && <Professor />}
     </>
+  );
+}
+
+// Ohne verwechselbare Zeichen (0/O, 1/I/L)
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+function randomCode() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const chars = [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+  return `TPWE-${chars.slice(0, 4)}-${chars.slice(4)}`;
+}
+
+function Codes() {
+  const { t, lang } = useI18n();
+  const api = getApi();
+  const { data, reload } = useData(() => api.listPromoCodes());
+  const [note, setNote] = useState("");
+  const [uses, setUses] = useState(1);
+  const [expires, setExpires] = useState("");
+  const [copied, setCopied] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(false);
+    try {
+      await api.createPromoCode({
+        code: randomCode(),
+        note: note.trim() || null,
+        max_uses: Math.min(1000, Math.max(1, uses || 1)),
+        expires_at: expires ? new Date(`${expires}T23:59:59`).toISOString() : null,
+      });
+      setNote("");
+      setUses(1);
+      setExpires("");
+      reload();
+    } catch {
+      setError(true);
+    }
+  };
+
+  const copy = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(code);
+      setTimeout(() => setCopied(null), 1500);
+    } catch {}
+  };
+
+  const now = new Date().toISOString();
+  return (
+    <div className="form">
+      <form className="card form" onSubmit={create}>
+        <h2 style={{ margin: 0 }}>🎟️ {t("admNewCode")}</h2>
+        <div className="row">
+          <label className="field" style={{ flex: "2 1 200px" }}>
+            {t("admCodeNote")}
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={100} />
+          </label>
+          <label className="field" style={{ flex: "1 1 110px" }}>
+            {t("admCodeUses")}
+            <input type="number" min={1} max={1000} value={uses} onChange={(e) => setUses(Number(e.target.value))} />
+          </label>
+          <label className="field" style={{ flex: "1 1 160px" }}>
+            {t("admCodeExpires")}
+            <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+          </label>
+        </div>
+        <div>
+          <button className="btn yellow">✨ {t("admNewCode")}</button>
+        </div>
+        {error && <p className="err">{t("errorGeneric")}</p>}
+      </form>
+
+      {data && data.length === 0 && <p className="muted">{t("admNoCodes")}</p>}
+      <div className="list">
+        {data?.map((c) => {
+          const expired = !!c.expires_at && c.expires_at < now;
+          const usedUp = c.uses >= c.max_uses;
+          return (
+            <div key={c.code} className="card list-item" style={{ opacity: c.active && !expired && !usedUp ? 1 : 0.6 }}>
+              <div className="grow">
+                <code className="promo-code">{c.code}</code>
+                <div className="muted" style={{ fontSize: "0.9rem" }}>
+                  {c.note && `${c.note} · `}
+                  {c.uses}/{c.max_uses} {t("admCodeUsed")}
+                  {c.expires_at && ` · ⏳ ${new Date(c.expires_at).toLocaleDateString(lang)}`}
+                  {expired && ` · ${t("admCodeExpired")}`}
+                  {!c.active && ` · 🙈 ${t("hidden")}`}
+                </div>
+              </div>
+              <button className="btn small" onClick={() => copy(c.code)}>
+                {copied === c.code ? t("admCodeCopied") : `📋 ${t("admCodeCopy")}`}
+              </button>
+              <button
+                className="btn small secondary"
+                onClick={async () => {
+                  await api.setPromoCodeActive(c.code, !c.active);
+                  reload();
+                }}
+              >
+                {c.active ? t("admCodeOff") : t("admCodeOn")}
+              </button>
+              <button
+                className="btn small danger"
+                onClick={async () => {
+                  if (!confirm(t("confirmDelete"))) return;
+                  await api.deletePromoCode(c.code);
+                  reload();
+                }}
+              >
+                🗑️
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
