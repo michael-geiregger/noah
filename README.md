@@ -9,6 +9,7 @@
 | 🏠 Start | Kacheln zu allen Bereichen |
 | 🎮 Spielen | Quiz, Rätsel, Mini-Simulationen (Planeten-Sprung, Wippe, Stromkreis) |
 | 🛒 Shop | Noahs Erfindungen ansehen, mit Sternen bewerten, bestellen, kommentieren |
+| 🎙️ Podcast | Noahs TPWE-Podcast: Folgen als Audio-Datei oder Link (Spotify, YouTube …), für alle frei – Noah stellt sie im Admin ein |
 | 🎬 Videos | Videos nach Themen (hochgeladen oder als YouTube-Link) mit Kommentaren |
 | 💎 DELUXE | Einmalig 10,50 € per Karte (Stripe). Jede Zahlung wird in der Datenbank gespeichert |
 | 🪪 Erfinder-Ausweis | Eigenes Konto mit Avatar, Rang, Abzeichen; Raketen-Sterne und Quiz-Bestwert werden gespeichert |
@@ -101,6 +102,9 @@ Vorher die Platzhalter auf `/rechtliches` (Impressum, AGB, Widerruf, Datenschutz
 
 Alle Sicherheitsregeln (wer was lesen/ändern darf) sind in den SQL-Dateien festgelegt und wurden
 gegen eine echte PostgreSQL-Datenbank getestet.
+
+### Podcast einrichten
+**Supabase → SQL Editor**: `supabase/podcast.sql` einfügen → *Run*. Bis dahin zeigt die Podcast-Seite „Bald gibt's hier den TPWE-Podcast!“.
 
 ### 5. Funkraum (Video-Calls) einrichten
 1. **Supabase → SQL Editor**: `supabase/funkraum.sql` einfügen → *Run*.

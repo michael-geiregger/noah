@@ -13,6 +13,7 @@ const LINKS: { href: string; icon: string; label: DictKey }[] = [
   { href: "/spielen", icon: "🎮", label: "navPlay" },
   { href: "/shop", icon: "🛒", label: "navShop" },
   { href: "/videos", icon: "🎬", label: "navVideos" },
+  { href: "/podcast", icon: "🎙️", label: "navPodcast" },
   { href: "/deluxe", icon: "💎", label: "navDeluxe" },
 ];
 

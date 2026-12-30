@@ -17,10 +17,11 @@ export default function Home() {
         <p>{t("welcomeSub")}</p>
       </section>
 
-      <div className="grid-3">
+      <div className="grid-4">
         <Tile href="/spielen" icon="🎮" title={t("navPlay")} sub={t("tilePlay")} variant="blue" big />
         <Tile href="/shop" icon="🛒" title={t("navShop")} sub={t("tileShop")} variant="yellow" big />
         <Tile href="/videos" icon="🎬" title={t("navVideos")} sub={t("tileVideos")} variant="blue" big />
+        <Tile href="/podcast" icon="🎙️" title={t("navPodcast")} sub={t("tilePodcast")} variant="yellow" big />
       </div>
 
       <Link href="/deluxe" className="deluxe-banner">

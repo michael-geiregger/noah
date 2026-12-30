@@ -26,6 +26,20 @@ export type Video = {
   published: boolean;
 };
 
+export type PodcastEpisode = {
+  id: string;
+  created_at: string;
+  episode?: number | null;
+  title: string;
+  title_en?: string | null;
+  title_ja?: string | null;
+  description?: string | null;
+  audio_url?: string | null;
+  external_url?: string | null;
+  emoji: string;
+  published: boolean;
+};
+
 export type Comment = {
   id: string;
   created_at: string;
@@ -175,7 +189,11 @@ export interface DataApi {
   saveVideo(v: Partial<Video>): Promise<void>;
   deleteVideo(id: string): Promise<void>;
 
-  uploadFile(file: File, folder: "images" | "videos"): Promise<string>;
+  listPodcast(includeHidden?: boolean): Promise<PodcastEpisode[]>;
+  savePodcast(e: Partial<PodcastEpisode>): Promise<void>;
+  deletePodcast(id: string): Promise<void>;
+
+  uploadFile(file: File, folder: "images" | "videos" | "audio"): Promise<string>;
 
   listRatings(): Promise<Rating[]>;
   addRating(productId: string, stars: number): Promise<void>;

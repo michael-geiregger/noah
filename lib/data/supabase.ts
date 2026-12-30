@@ -12,6 +12,7 @@ import type {
   Member,
   Membership,
   Order,
+  PodcastEpisode,
   Product,
   Profile,
   PromoCode,
@@ -96,6 +97,24 @@ export function createSupabaseApi(url: string, anonKey: string): DataApi {
     },
     async deleteVideo(id) {
       check(await sb.from("videos").delete().eq("id", id));
+    },
+
+    async listPodcast(includeHidden) {
+      let q = sb.from("podcast_episodes").select("*").order("created_at", { ascending: false });
+      if (!includeHidden) q = q.eq("published", true);
+      const { data, error } = await q;
+      // Tabelle noch nicht angelegt (podcast.sql fehlt) → einfach noch keine Folgen
+      if (error && /podcast_episodes|PGRST205|42P01/.test(`${error.message} ${error.code}`)) return [];
+      if (error) throw new Error(error.message);
+      return (data ?? []) as PodcastEpisode[];
+    },
+    async savePodcast(e) {
+      const { id, created_at: _c, ...rest } = e;
+      if (id) check(await sb.from("podcast_episodes").update(rest).eq("id", id));
+      else check(await sb.from("podcast_episodes").insert(rest));
+    },
+    async deletePodcast(id) {
+      check(await sb.from("podcast_episodes").delete().eq("id", id));
     },
 
     async uploadFile(file, folder) {

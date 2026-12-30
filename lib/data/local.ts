@@ -12,6 +12,7 @@ import type {
   Member,
   Membership,
   Order,
+  PodcastEpisode,
   Product,
   Profile,
   PromoCode,
@@ -41,6 +42,7 @@ type Db = {
   aiQuestions?: AiQuestion[];
   calls?: CallRequest[];
   codes?: PromoCode[];
+  podcast?: PodcastEpisode[];
 };
 
 const DEMO_REWARDS: Omit<Reward, "id" | "created_at">[] = [
@@ -183,8 +185,22 @@ export function createLocalApi(): DataApi {
       save(db);
     },
 
+    async listPodcast(includeHidden) {
+      return (load().podcast ?? []).filter((e) => includeHidden || e.published).sort(byNewest);
+    },
+    async savePodcast(e) {
+      const db = load();
+      db.podcast = upsert(db.podcast ?? [], e);
+      save(db);
+    },
+    async deletePodcast(id) {
+      const db = load();
+      db.podcast = (db.podcast ?? []).filter((e) => e.id !== id);
+      save(db);
+    },
+
     async uploadFile(file, folder) {
-      if (folder === "videos") throw new Error("demo-video");
+      if (folder === "videos" || folder === "audio") throw new Error("demo-video");
       if (file.size > 1_000_000) throw new Error("demo-image-size");
       return readAsDataUrl(file);
     },

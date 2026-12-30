@@ -29,9 +29,11 @@ const dict = {
   navPlay: { de: "Spielen", en: "Play", ja: "あそぶ" },
   navShop: { de: "Shop", en: "Shop", ja: "ショップ" },
   navVideos: { de: "Videos", en: "Videos", ja: "どうが" },
+  navPodcast: { de: "Podcast", en: "Podcast", ja: "ポッドキャスト" },
   navAdmin: { de: "Admin", en: "Admin", ja: "かんり" },
   tilePlay: { de: "Spiele, Quiz & Simulationen", en: "Games, quiz & simulations", ja: "ゲーム・クイズ・シミュレーション" },
   tileShop: { de: "Erfindungen ansehen & bestellen", en: "See & order inventions", ja: "発明を見る・注文する" },
+  tilePodcast: { de: "Noahs TPWE-Podcast zum Anhören", en: "Listen to Noah's TPWE podcast", ja: "ノアのTPWEポッドキャストを聞こう" },
   tileVideos: { de: "Videos zu spannenden Themen", en: "Videos about cool topics", ja: "おもしろいテーマの動画" },
   tileQuiz: { de: "Quiz", en: "Quiz", ja: "クイズ" },
   tileQuizSub: { de: "Teste dein Wissen", en: "Test your knowledge", ja: "ちしきをためそう" },
@@ -612,6 +614,33 @@ const dict = {
   admCodeExpired: { de: "abgelaufen", en: "expired", ja: "期限切れ" },
   admNoCodes: { de: "Noch keine Codes.", en: "No codes yet.", ja: "まだコードはないよ。" },
   memPaidCode: { de: "mit Gutschein", en: "with voucher", ja: "クーポンで" },
+
+  // Podcast
+  podTitle: { de: "TPWE-Podcast", en: "TPWE podcast", ja: "TPWEポッドキャスト" },
+  podIntro: {
+    de: "Noah spricht über Technik, Physik, Wissenschaft und Erfindungen – zum Anhören unterwegs, im Auto oder beim Basteln.",
+    en: "Noah talks about technology, physics, science and inventions – to listen to on the go, in the car or while tinkering.",
+    ja: "ノアがテクノロジー・物理・科学・発明について話すよ。お出かけ中や工作しながら聞いてね。",
+  },
+  podSoon: { de: "Bald gibt's hier den TPWE-Podcast! 🎙️", en: "The TPWE podcast is coming soon! 🎙️", ja: "TPWEポッドキャストはもうすぐ！🎙️" },
+  podSoonSub: {
+    de: "Noah bereitet gerade die erste Folge vor. Schau bald wieder vorbei!",
+    en: "Noah is preparing the first episode. Check back soon!",
+    ja: "ノアがいま第1回をじゅんび中。また見に来てね！",
+  },
+  podEpisode: { de: "Folge", en: "Episode", ja: "第" },
+  podListenElsewhere: { de: "Anhören auf …", en: "Listen on …", ja: "…で聞く" },
+  admPodcast: { de: "Podcast", en: "Podcast", ja: "ポッドキャスト" },
+  admNewEpisode: { de: "Neue Folge", en: "New episode", ja: "新しい回" },
+  admEpisodeNr: { de: "Folge Nr.", en: "Episode no.", ja: "第何回" },
+  admAudioFile: { de: "Audio-Datei hochladen (MP3, M4A)", en: "Upload audio file (MP3, M4A)", ja: "音声ファイル（MP3・M4A）" },
+  admExternalUrl: { de: "… oder Link (Spotify, YouTube, Apple Podcasts)", en: "… or link (Spotify, YouTube, Apple Podcasts)", ja: "…またはリンク（Spotify・YouTubeなど）" },
+  admNoEpisodes: { de: "Noch keine Folgen.", en: "No episodes yet.", ja: "まだ回はないよ。" },
+  demoAudio: {
+    de: "Audio hochladen geht erst im Online-Modus. Nutze solange einen Link.",
+    en: "Audio upload needs online mode. Use a link for now.",
+    ja: "音声のアップロードはオンラインモードだけ。いまはリンクを使ってね。",
+  },
 
   // Rechtliches
   legalTitle: { de: "Rechtliches", en: "Legal", ja: "法的情報" },

@@ -11,8 +11,9 @@ import { AdminComments } from "./AdminComments";
 import { AdminMembers } from "./AdminMembers";
 import { AdminDeluxe } from "./AdminDeluxe";
 import { AdminFunk } from "./AdminFunk";
+import { AdminPodcast } from "./AdminPodcast";
 
-type Tab = "products" | "videos" | "orders" | "comments" | "members" | "deluxe" | "funk";
+type Tab = "products" | "videos" | "podcast" | "orders" | "comments" | "members" | "deluxe" | "funk";
 
 export default function AdminPage() {
   const { t } = useI18n();
@@ -53,6 +54,7 @@ export default function AdminPage() {
   const tabs: { key: Tab; label: string }[] = [
     { key: "products", label: `💡 ${t("tabProducts")}` },
     { key: "videos", label: `🎬 ${t("tabVideos")}` },
+    { key: "podcast", label: `🎙️ ${t("admPodcast")}` },
     { key: "orders", label: `📦 ${t("tabOrders")}` },
     { key: "comments", label: `💬 ${t("tabComments")}` },
     { key: "members", label: `👥 ${t("tabMembers")}` },
@@ -90,6 +92,7 @@ export default function AdminPage() {
       </div>
       {tab === "products" && <AdminProducts />}
       {tab === "videos" && <AdminVideos />}
+      {tab === "podcast" && <AdminPodcast />}
       {tab === "orders" && <AdminOrders />}
       {tab === "comments" && <AdminComments />}
       {tab === "members" && <AdminMembers />}
