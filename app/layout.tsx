@@ -20,12 +20,15 @@ export const viewport: Viewport = {
 
 // Setzt Hell/Dunkel vor dem ersten Zeichnen, damit nichts aufblitzt.
 const themeScript = `try{var t=localStorage.getItem('tpwe-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}`;
+// ?embed=1: Seite ohne Leiste/Fußzeile, z. B. die Simulation im Podcast-Video
+const embedScript = `try{if(/[?&]embed=1/.test(location.search))document.documentElement.dataset.embed="1"}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="de" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: embedScript }} />
       </head>
       <body>
         <I18nProvider>

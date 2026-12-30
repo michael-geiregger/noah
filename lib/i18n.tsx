@@ -659,6 +659,8 @@ const dict = {
     ja: "この回は動画だけです。「動画を表示」をオンにしてね。",
   },
   podSimTitle: { de: "Simulation zur Folge", en: "Simulation for this episode", ja: "この回のシミュレーション" },
+  podSimBigger: { de: "Größer", en: "Bigger", ja: "大きく" },
+  podSimSmaller: { de: "Kleiner", en: "Smaller", ja: "小さく" },
   podSimTry: { de: "Jetzt ausprobieren", en: "Try it now", ja: "やってみる" },
   realTitle: { de: "In echt", en: "For real", ja: "本物の実験" },
   realSafety: { de: "Echte Experimente nur zusammen mit einem Erwachsenen nachmachen!", en: "Only try real experiments together with an adult!", ja: "本物の実験は、かならず大人といっしょにやろう！" },

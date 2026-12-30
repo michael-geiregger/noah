@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { SimFrame } from "@/components/SimFrame";
 import { Toggle } from "@/components/Toggle";
 import { getApi, type PodcastEpisode } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
@@ -63,8 +65,6 @@ function Episode({ e, showVideos, kidsMode }: { e: PodcastEpisode; showVideos: b
   const { t, pick, lang } = useI18n();
   const title = pick(e, "title");
   const hasVideo = !!(e.video_url || e.video_youtube);
-  const sim = e.simulation ? SIM_INFO[e.simulation] : null;
-  const hasReal = !!(e.real_video_url || e.real_youtube);
 
   // Schalter 1: Video oder nur Ton
   let media: React.ReactNode = null;
@@ -96,27 +96,61 @@ function Episode({ e, showVideos, kidsMode }: { e: PodcastEpisode; showVideos: b
           </div>
         )}
 
-        {/* Schalter 2: Simulation (immer) + echtes Experiment (nur Normal) */}
-        {sim && (
-          <div className="episode-extra">
-            <strong>🎮 {t("podSimTitle")}</strong>
-            <Link href={sim.href} className="btn small yellow" style={{ alignSelf: "flex-start" }}>
-              {sim.icon} {t(sim.label)} · {t("podSimTry")} →
-            </Link>
-          </div>
-        )}
-        {!kidsMode && hasReal && (
-          <div className="episode-extra">
-            <strong>🔬 {t("realTitle")}</strong>
-            <span className="muted" style={{ fontSize: "0.9rem" }}>⚠️ {t("realSafety")}</span>
-            {showVideos ? (
-              <VideoPlayer file={e.real_video_url} youtube={e.real_youtube} title={`${title} – ${t("realTitle")}`} />
-            ) : (
-              <span>🙈 {t("realVideosOff")}</span>
-            )}
-          </div>
-        )}
+        {/* Schalter 2: Kinder-Version = nur Simulation; Normal = echtes Experiment mit Simulation als Bild im Bild */}
+        <SimAndReal e={e} sim={e.simulation ?? null} showVideos={showVideos} kidsMode={kidsMode} title={title} />
       </div>
     </article>
+  );
+}
+
+function SimAndReal({ e, sim, showVideos, kidsMode, title }: { e: PodcastEpisode; sim: string | null; showVideos: boolean; kidsMode: boolean; title: string }) {
+  const { t } = useI18n();
+  const [simBig, setSimBig] = useState(false);
+  const info = sim ? SIM_INFO[sim] : null;
+  const hasReal = !!(e.real_video_url || e.real_youtube);
+  const showReal = !kidsMode && hasReal && showVideos;
+
+  if (!info && !(hasReal && !kidsMode)) return null;
+
+  const openLink = info && (
+    <Link href={info.href} className="muted" style={{ fontSize: "0.85rem" }}>
+      {info.icon} {t(info.label)} · {t("podSimTry")} →
+    </Link>
+  );
+
+  // Normal + Experiment-Video: EIN Bild – echtes Experiment groß, Simulation klein in der Ecke (ein Viertel)
+  if (showReal) {
+    return (
+      <div className="episode-extra">
+        <strong>🔬 {t("realTitle")}{info ? ` + 🎮 ${t(info.label)}` : ""}</strong>
+        <span className="muted" style={{ fontSize: "0.9rem" }}>⚠️ {t("realSafety")}</span>
+        <div className="sim-stage">
+          <VideoPlayer file={e.real_video_url} youtube={e.real_youtube} title={`${title} – ${t("realTitle")}`} />
+          {info &&
+            (simBig ? (
+              <div style={{ position: "absolute", inset: 0, zIndex: 2 }}>
+                <SimFrame sim={sim!} onToggle={() => setSimBig(false)} />
+              </div>
+            ) : (
+              <SimFrame sim={sim!} mini onToggle={() => setSimBig(true)} />
+            ))}
+        </div>
+        {openLink}
+      </div>
+    );
+  }
+
+  // Kinder-Version (oder kein Experiment-Video sichtbar): nur die Simulation, groß
+  return (
+    <div className="episode-extra">
+      {info && (
+        <>
+          <strong>🎮 {t("podSimTitle")}</strong>
+          <SimFrame sim={sim!} />
+          {openLink}
+        </>
+      )}
+      {!kidsMode && hasReal && !showVideos && <span>🙈 {t("realVideosOff")}</span>}
+    </div>
   );
 }

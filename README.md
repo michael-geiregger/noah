@@ -109,7 +109,7 @@ Bis dahin zeigt die Podcast-Seite „Bald gibt's hier den TPWE-Podcast!“.
 
 Auf der Podcast-Seite gibt es zwei Schalter (jedes Gerät merkt sie sich):
 - **🎥 Video anzeigen**: an = Folge als Video; aus = nur anhören (Audio-Datei, sonst Ton der Video-Datei).
-- **🧒 Kinder-Version**: an = nur die Simulation zur Folge; aus (Normal) = Simulation + Video vom echten Experiment.
+- **🧒 Kinder-Version**: an = nur die Simulation zur Folge (groß); aus (Normal) = Video vom echten Experiment mit der Simulation als Bild im Bild (ein Viertel, unten rechts, „Größer“-Knopf).
 
 Pro Folge stellt Noah im Admin ein: Audio, Podcast-Video (Datei oder YouTube), Simulation, echtes Experiment (Datei oder YouTube).
 
