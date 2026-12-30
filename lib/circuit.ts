@@ -4,10 +4,11 @@
 export const COLS = 12;
 export const ROWS = 8;
 
-export type PartType = "battery" | "wire" | "lamp" | "switch" | "button" | "led" | "resistor" | "motor" | "buzzer" | "arduino";
+export type PartType = "battery" | "wire" | "lamp" | "switch" | "button" | "led" | "resistor" | "motor" | "buzzer" | "arduino" | "npn" | "pnp";
 export type Pt = { x: number; y: number };
 /** Zwei-Pol-Bauteile gehen von a nach b (Batterie: a = Minus, b = Plus; LED: a = Anode/lang, b = Kathode).
- *  Arduino: a = Anker, Pins GND / 5V / D13 liegen rechts daneben. */
+ *  Arduino: a = Anker, Pins GND / 5V / D13 liegen rechts daneben.
+ *  Transistor (npn/pnp): a = Emitter, Basis und Kollektor rechts daneben (E-B-C wie BC547/BC557). */
 export type Part = { id: string; type: PartType; a: Pt; b?: Pt };
 
 export type Step =
@@ -24,6 +25,13 @@ export const TWO_POLE: PartType[] = ["battery", "wire", "lamp", "switch", "butto
 export function arduinoPins(p: Part) {
   return { gnd: p.a, v5: { x: p.a.x + 1, y: p.a.y }, d13: { x: p.a.x + 2, y: p.a.y } };
 }
+
+export function transistorPins(p: Part) {
+  return { e: p.a, b: { x: p.a.x + 1, y: p.a.y }, c: { x: p.a.x + 2, y: p.a.y } };
+}
+
+/** Bauteile mit drei Anschlüssen nebeneinander (werden mit einem Tipp gesetzt) */
+export const MULTI_PIN: PartType[] = ["arduino", "npn", "pnp"];
 
 /** Was ist zum Zeitpunkt t aufgebaut, und welche Schalter sind zu? */
 export function stateAt(c: Circuit | null | undefined, t = Infinity) {
@@ -50,6 +58,12 @@ const LED_VF = 1.9;
 const LED_R = 12;
 const ARD_V = 5;
 const ARD_R = 20;
+// Transistor: Basis-Emitter-Diode + Kollektorstrom = Verstärkung × Basisstrom (begrenzt durch Sättigung)
+const T_VBE = 0.65;
+const T_RBE = 10;
+const T_BETA = 100;
+const T_RSAT = 0.5;
+const T_VSAT = 0.2;
 const RES: Partial<Record<PartType, number>> = { wire: 0.02, switch: 0.02, button: 0.02, resistor: 220, lamp: 30, motor: 15, buzzer: 120 };
 
 export type SimResult = {
@@ -59,6 +73,8 @@ export type SimResult = {
   ledBurnt: Record<string, boolean>;
   motorOn: Record<string, boolean>;
   buzzerOn: Record<string, boolean>;
+  transistorOn: Record<string, boolean>;
+  transistorBurnt: Record<string, boolean>;
   short: boolean;
 };
 
@@ -100,16 +116,26 @@ export function simulate(parts: Part[], closed: Record<string, boolean>, arduino
     if (p.type === "arduino") {
       const pins = arduinoPins(p);
       node(pins.gnd), node(pins.v5), node(pins.d13);
+    } else if (p.type === "npn" || p.type === "pnp") {
+      const pins = transistorPins(p);
+      node(pins.e), node(pins.b), node(pins.c);
     } else if (p.b) node(p.a), node(p.b);
   }
   const n = idx.size;
-  const result: SimResult = { current: {}, lamp: {}, ledOn: {}, ledBurnt: {}, motorOn: {}, buzzerOn: {}, short: false };
+  const result: SimResult = { current: {}, lamp: {}, ledOn: {}, ledBurnt: {}, motorOn: {}, buzzerOn: {}, transistorOn: {}, transistorBurnt: {}, short: false };
   if (!n) return result;
 
   const ledOn: Record<string, boolean> = {};
+  const tState: Record<string, "off" | "active" | "sat"> = {};
+  // Knoten eines Transistors: Diode dA→dK (Basis-Emitter), Hauptstrom from→to
+  const tNodes = (p: Part) => {
+    const pins = transistorPins(p);
+    const b = node(pins.b), e = node(pins.e), c = node(pins.c);
+    return p.type === "npn" ? { dA: b, dK: e, from: c, to: e } : { dA: e, dK: b, from: e, to: c };
+  };
   let V: number[] = new Array(n).fill(0);
 
-  for (let iter = 0; iter < 12; iter++) {
+  for (let iter = 0; iter < 30; iter++) {
     const G = Array.from({ length: n }, () => new Array(n).fill(0));
     const J = new Array(n).fill(0);
     const cond = (a: number, b: number, g: number) => {
@@ -135,6 +161,26 @@ export function simulate(parts: Part[], closed: Record<string, boolean>, arduino
         if (arduinoHigh) src(g, node(pins.d13), ARD_V / ARD_R);
         continue;
       }
+      if (p.type === "npn" || p.type === "pnp") {
+        const st = tState[p.id] ?? "off";
+        if (st !== "off") {
+          const { dA, dK, from, to } = tNodes(p);
+          cond(dA, dK, 1 / T_RBE);
+          src(dK, dA, T_VBE / T_RBE);
+          if (st === "sat") cond(from, to, 1 / T_RSAT);
+          else {
+            // gesteuerte Stromquelle: I(from→to) = β/Rbe · (V_dA − V_dK − Vbe)
+            const gm = T_BETA / T_RBE;
+            G[from][dA] += gm;
+            G[from][dK] -= gm;
+            G[to][dA] -= gm;
+            G[to][dK] += gm;
+            J[from] += gm * T_VBE;
+            J[to] -= gm * T_VBE;
+          }
+        }
+        continue;
+      }
       if (!p.b) continue;
       const a = node(p.a);
       const b = node(p.b);
@@ -157,6 +203,24 @@ export function simulate(parts: Part[], closed: Record<string, boolean>, arduino
 
     let changed = false;
     for (const p of parts) {
+      if (p.type !== "npn" && p.type !== "pnp") continue;
+      const { dA, dK, from, to } = tNodes(p);
+      const st = tState[p.id] ?? "off";
+      const vbe = V[dA] - V[dK];
+      const vce = V[from] - V[to];
+      const ib = (vbe - T_VBE) / T_RBE;
+      let next = st;
+      if (st === "off") {
+        if (vbe > T_VBE + 0.01) next = vce > T_VSAT ? "active" : "sat";
+      } else if (ib <= 0) next = "off";
+      else if (st === "active" && vce < T_VSAT) next = "sat";
+      else if (st === "sat" && vce / T_RSAT > T_BETA * ib) next = "active";
+      if (next !== st) {
+        tState[p.id] = next;
+        changed = true;
+      }
+    }
+    for (const p of parts) {
       if (p.type !== "led" || !p.b) continue;
       const vab = V[node(p.a)] - V[node(p.b)];
       const on = ledOn[p.id] ? (vab - LED_VF) / LED_R > 0 : vab > LED_VF + 0.01;
@@ -169,7 +233,16 @@ export function simulate(parts: Part[], closed: Record<string, boolean>, arduino
   }
 
   for (const p of parts) {
-    if (p.type === "arduino" || !p.b) continue;
+    if (p.type !== "npn" && p.type !== "pnp") continue;
+    const st = tState[p.id] ?? "off";
+    const { dA, dK, from, to } = tNodes(p);
+    const ib = st === "off" ? 0 : Math.max(0, (V[dA] - V[dK] - T_VBE) / T_RBE);
+    const ic = st === "off" ? 0 : st === "sat" ? (V[from] - V[to]) / T_RSAT : T_BETA * ib;
+    result.transistorOn[p.id] = st !== "off" && ic > 0.001;
+    result.transistorBurnt[p.id] = ib > 0.1 || ic > 1.5;
+  }
+  for (const p of parts) {
+    if (MULTI_PIN.includes(p.type) || !p.b) continue;
     const va = V[node(p.a)];
     const vb = V[node(p.b)];
     let i = 0;
@@ -225,6 +298,22 @@ export function exampleCircuits(): { key: string; steps: () => Step[] }[] {
     {
       key: "exMotor",
       steps: () => [P("battery", 2, 6, 2, 2), P("wire", 2, 2, 5, 2), P("button", 5, 2, 8, 2), P("motor", 8, 2, 8, 6), P("wire", 8, 6, 2, 6), P("buzzer", 8, 2, 11, 2), P("wire", 11, 2, 11, 6), P("wire", 11, 6, 8, 6)],
+    },
+    {
+      // NPN schaltet "unten": Basis bekommt über Widerstand + Taster Plus
+      key: "exNpn",
+      steps: () => [
+        P("battery", 1, 4, 1, 7), P("npn", 4, 4), P("wire", 4, 4, 1, 4), P("resistor", 5, 4, 5, 6), P("button", 5, 6, 5, 7),
+        P("wire", 1, 7, 5, 7), P("wire", 6, 4, 9, 4), P("lamp", 9, 4, 9, 7), P("wire", 5, 7, 9, 7),
+      ],
+    },
+    {
+      // PNP schaltet "oben": Emitter an Plus, Basis bekommt über Widerstand + Taster Minus
+      key: "exPnp",
+      steps: () => [
+        P("battery", 1, 7, 1, 4), P("pnp", 4, 4), P("wire", 4, 4, 1, 4), P("resistor", 5, 4, 5, 6), P("button", 5, 6, 5, 7),
+        P("wire", 1, 7, 5, 7), P("wire", 6, 4, 9, 4), P("lamp", 9, 4, 9, 7), P("wire", 5, 7, 9, 7),
+      ],
     },
     {
       key: "exArduino",

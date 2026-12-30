@@ -115,9 +115,9 @@ Pro Folge stellt Noah im Admin ein: Audio, Podcast-Video (Datei oder YouTube), S
 
 **Stromkreis synchron zum Video:** Ist bei einer Folge „Stromkreis“ gewählt, erscheint im Admin „⚡ Schaltung zur Folge aufnehmen“.
 Noah spielt das Experiment-Video ab und setzt jedes Bauteil (Batterie, Kabel, Lampe, Schalter, Taster, LED, Widerstand,
-Motor, Summer, Arduino) genau dann, wenn er es im Video einsteckt – die Videozeit wird gespeichert. Im Podcast baut sich die
+Motor, Summer, NPN-/PNP-Transistor, Arduino) genau dann, wenn er es im Video einsteckt – die Videozeit wird gespeichert. Im Podcast baut sich die
 Schaltung dann im Mini-Bild im gleichen Moment mit auf (auch beim Spulen). Schritte lassen sich in der Liste zeitlich anpassen.
-Der Baukasten rechnet echte Stromkreise (Reihe/Parallel, LED-Richtung, Kurzschluss, Arduino-Pin 13 blinkt): `lib/circuit.ts`.
+Der Baukasten rechnet echte Stromkreise (Reihe/Parallel, LED-Richtung, Kurzschluss, NPN/PNP-Transistoren mit Sättigung und Überlastung, Arduino-Pin 13 blinkt): `lib/circuit.ts`.
 
 ### 5. Funkraum (Video-Calls) einrichten
 1. **Supabase → SQL Editor**: `supabase/funkraum.sql` einfügen → *Run*.

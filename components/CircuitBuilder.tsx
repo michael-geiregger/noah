@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { arduinoPins, COLS, newPartId, ROWS, simulate, stateAt, TWO_POLE, type Circuit, type Part, type PartType, type Pt, type SimResult, type Step } from "@/lib/circuit";
+import { arduinoPins, COLS, MULTI_PIN, transistorPins, newPartId, ROWS, simulate, stateAt, TWO_POLE, type Circuit, type Part, type PartType, type Pt, type SimResult, type Step } from "@/lib/circuit";
 import { useI18n, type DictKey } from "@/lib/i18n";
 
 const CELL = 50;
@@ -22,8 +22,10 @@ export const PART_INFO: Record<PartType, { icon: string; label: DictKey }> = {
   motor: { icon: "⚙️", label: "cbMotor" },
   buzzer: { icon: "🔔", label: "cbBuzzer" },
   arduino: { icon: "🟦", label: "cbArduino" },
+  npn: { icon: "⚫", label: "cbNpn" },
+  pnp: { icon: "⚫", label: "cbPnp" },
 };
-const TOOLS: PartType[] = ["wire", "battery", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "arduino"];
+const TOOLS: PartType[] = ["wire", "battery", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "npn", "pnp", "arduino"];
 const WIRE_COLORS = ["#d64545", "#2f8fd8", "#1f9d55", "#f08c00", "#7048e8", "#1f2a44"];
 
 type Tool = PartType | "use" | "delete";
@@ -68,9 +70,9 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
 
   const clickPoint = (p: Pt) => {
     if (!editable || tool === "use" || tool === "delete") return;
-    if (tool === "arduino") {
-      if (p.x > COLS - 3) return; // 3 Pins müssen Platz haben
-      addStep({ t: ts, kind: "add", part: { id: newPartId(), type: "arduino", a: p } });
+    if (MULTI_PIN.includes(tool)) {
+      if (p.x > COLS - 3 || p.y < 1) return; // 3 Pins und das Gehäuse darüber müssen Platz haben
+      addStep({ t: ts, kind: "add", part: { id: newPartId(), type: tool, a: p } });
       return;
     }
     if (!first) return setFirst(p);
@@ -110,8 +112,8 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
       })}
       {/* Beim Bauen gehen Klicks durch die Bauteile hindurch auf die Punkte – so kann man anschließen */}
       <g style={{ pointerEvents: editable && tool !== "use" && tool !== "delete" ? "none" : "auto" }}>
-        {/* Arduino zuletzt zeichnen, damit Kabel unter der Platine verschwinden */}
-        {[...state.parts.filter((p) => p.type !== "arduino"), ...state.parts.filter((p) => p.type === "arduino")].map((p) => (
+        {/* Arduino/Transistoren zuletzt zeichnen, damit Kabel unter dem Gehäuse verschwinden */}
+        {[...state.parts.filter((p) => !MULTI_PIN.includes(p.type)), ...state.parts.filter((p) => MULTI_PIN.includes(p.type))].map((p) => (
           <PartView key={p.id} p={p} sim={sim} closed={!!closed[p.id]} arduinoHigh={arduinoHigh} onClick={() => clickPart(p)} onPress={(d) => press(p, d)} />
         ))}
       </g>
@@ -135,7 +137,7 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
         </div>
       )}
       {editable && tool !== "use" && tool !== "delete" && (
-        <p className="muted cb-hint">{tool === "arduino" ? t("cbHintArduino") : first ? t("cbHintSecond") : t("cbHintFirst")}</p>
+        <p className="muted cb-hint">{tool === "arduino" ? t("cbHintArduino") : tool === "npn" || tool === "pnp" ? t("cbHintTransistor") : first ? t("cbHintSecond") : t("cbHintFirst")}</p>
       )}
       {board}
       <Status sim={sim} parts={state.parts} />
@@ -148,16 +150,23 @@ function Status({ sim, parts }: { sim: SimResult; parts: Part[] }) {
   const msgs: string[] = [];
   if (sim.short) msgs.push(`⚠️ ${t("cbShort")}`);
   if (Object.values(sim.ledBurnt).some(Boolean)) msgs.push(`💥 ${t("cbLedBurnt")}`);
+  if (Object.values(sim.transistorBurnt).some(Boolean)) msgs.push(`💥 ${t("cbTransBurnt")}`);
   if (!parts.length) msgs.push(t("cbEmpty"));
   else if (!msgs.length) {
     const flowing = Object.values(sim.current).some((i) => Math.abs(i) > 0.001);
     msgs.push(flowing ? `⚡ ${t("cbFlowing")}` : `🔌 ${t("cbNoFlow")}`);
   }
-  return <p className={`cb-status ${sim.short ? "err" : ""}`}>{msgs.join("  ")}</p>;
+  return (
+    <>
+      <p className={`cb-status ${sim.short ? "err" : ""}`}>{msgs.join("  ")}</p>
+      {parts.some((p) => p.type === "npn" || p.type === "pnp") && <p className="muted cb-hint" style={{ textAlign: "center" }}>💡 {t("cbTransInfo")}</p>}
+    </>
+  );
 }
 
 function PartView({ p, sim, closed, arduinoHigh, onClick, onPress }: { p: Part; sim: SimResult; closed: boolean; arduinoHigh: boolean; onClick: () => void; onPress: (down: boolean) => void }) {
   if (p.type === "arduino") return <ArduinoView p={p} high={arduinoHigh} onClick={onClick} />;
+  if (p.type === "npn" || p.type === "pnp") return <TransistorView p={p} on={!!sim.transistorOn[p.id]} burnt={!!sim.transistorBurnt[p.id]} onClick={onClick} />;
   if (!p.b) return null;
   const x1 = X(p.a), y1 = Y(p.a), x2 = X(p.b), y2 = Y(p.b);
   const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
@@ -277,6 +286,34 @@ function Symbol({ type, sim, id, closed }: { type: PartType; sim: SimResult; id:
     default:
       return null;
   }
+}
+
+function TransistorView({ p, on, burnt, onClick }: { p: Part; on: boolean; burnt: boolean; onClick: () => void }) {
+  const pins = transistorPins(p);
+  const x0 = X(pins.e) - 16;
+  const w = CELL * 2 + 32;
+  const yb = Y(pins.e) - 16; // Unterkante Gehäuse
+  const yt = yb - 30;
+  return (
+    <g onClick={onClick} style={{ cursor: "pointer" }} className="cb-part">
+      {on && !burnt && <rect x={x0 - 5} y={yt - 5} width={w + 10} height={40} rx={20} fill="#ffe066" opacity={0.55} />}
+      {/* TO-92: oben rund, vorne flach */}
+      <path d={`M${x0},${yb} L${x0},${yt + 14} Q${x0},${yt} ${x0 + 14},${yt} L${x0 + w - 14},${yt} Q${x0 + w},${yt} ${x0 + w},${yt + 14} L${x0 + w},${yb} Z`} fill={burnt ? "#868e96" : "#212529"} />
+      <text x={x0 + w / 2} y={yt + 13} fontSize={11} fontWeight={900} fill="#fff" textAnchor="middle">{p.type === "npn" ? "NPN" : "PNP"}</text>
+      {[
+        [pins.e, "E"],
+        [pins.b, "B"],
+        [pins.c, "C"],
+      ].map(([pt, label]) => (
+        <g key={label as string}>
+          <line x1={X(pt as Pt)} y1={yb} x2={X(pt as Pt)} y2={Y(pt as Pt)} stroke="#adb5bd" strokeWidth={3} />
+          <circle cx={X(pt as Pt)} cy={Y(pt as Pt)} r={5} fill="#f5c518" stroke="#495057" strokeWidth={1.5} />
+          <text x={X(pt as Pt)} y={yb - 3} fontSize={10} fontWeight={800} fill="#ffd43b" textAnchor="middle">{label as string}</text>
+        </g>
+      ))}
+      {burnt && <text x={x0 + w - 8} y={yt - 2} fontSize={16}>💨</text>}
+    </g>
+  );
 }
 
 function ArduinoView({ p, high, onClick }: { p: Part; high: boolean; onClick: () => void }) {
