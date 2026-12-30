@@ -23,8 +23,6 @@ export type Video = {
   topic?: string | null;
   video_url?: string | null;
   youtube_url?: string | null;
-  /** Video vom echten Experiment zu einer Simulation (rakete, planeten, wippe, stromkreis) */
-  simulation?: string | null;
   published: boolean;
 };
 
@@ -38,6 +36,14 @@ export type PodcastEpisode = {
   description?: string | null;
   audio_url?: string | null;
   external_url?: string | null;
+  /** Podcast als Video: hochgeladen oder YouTube */
+  video_url?: string | null;
+  video_youtube?: string | null;
+  /** Simulation aus der App zur Folge */
+  simulation?: string | null;
+  /** Video vom echten Experiment: hochgeladen oder YouTube */
+  real_video_url?: string | null;
+  real_youtube?: string | null;
   emoji: string;
   published: boolean;
 };

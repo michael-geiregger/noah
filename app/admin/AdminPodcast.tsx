@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { getApi, type PodcastEpisode } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
+import { SIM_INFO } from "@/lib/simulations";
 import { useData } from "@/lib/useData";
 
 export function AdminPodcast() {
@@ -43,9 +44,16 @@ export function AdminPodcast() {
               </strong>{" "}
               {!e.published && <span className="pill">🙈 {t("hidden")}</span>}
               <div className="muted" style={{ fontSize: "0.9rem" }}>
-                {new Date(e.created_at).toLocaleDateString(lang)} · {e.audio_url ? "🔊 Audio" : ""}
-                {e.audio_url && e.external_url ? " · " : ""}
-                {e.external_url ? "🔗 Link" : ""}
+                {[
+                  new Date(e.created_at).toLocaleDateString(lang),
+                  e.audio_url && "🔊 Audio",
+                  (e.video_url || e.video_youtube) && "🎥 Video",
+                  e.external_url && "🔗 Link",
+                  e.simulation && `🎮 ${SIM_INFO[e.simulation] ? t(SIM_INFO[e.simulation].label) : e.simulation}`,
+                  (e.real_video_url || e.real_youtube) && "🔬 echt",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </div>
             </div>
             <button className="btn small" onClick={() => setEditing(e)}>
@@ -77,15 +85,17 @@ function EpisodeEditor({ initial, onClose }: { initial: Partial<PodcastEpisode>;
 
   const set = <K extends keyof PodcastEpisode>(k: K, v: PodcastEpisode[K]) => setE((old) => ({ ...old, [k]: v }));
 
-  const upload = async (file: File | undefined) => {
+  /** Datei hochladen und die Adresse ins passende Feld schreiben */
+  const upload = async (file: File | undefined, field: "audio_url" | "video_url" | "real_video_url") => {
     if (!file) return;
     setBusy(true);
     setMsg(t("uploading"));
     try {
-      set("audio_url", await api.uploadFile(file, "audio"));
+      set(field, await api.uploadFile(file, field === "audio_url" ? "audio" : "videos"));
       setMsg("✅");
     } catch (err) {
-      setMsg(err instanceof Error && err.message === "demo-video" ? t("demoAudio") : t("errorGeneric"));
+      const demo = err instanceof Error && err.message === "demo-video";
+      setMsg(demo ? (field === "audio_url" ? t("demoAudio") : t("demoVideo")) : t("errorGeneric"));
     } finally {
       setBusy(false);
     }
@@ -93,14 +103,15 @@ function EpisodeEditor({ initial, onClose }: { initial: Partial<PodcastEpisode>;
 
   const save = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    const link = e.external_url?.trim() || null;
-    if (link && !link.startsWith("https://")) {
-      setMsg("🔗 https://…");
+    const clean = (v?: string | null) => v?.trim() || null;
+    const links = { external_url: clean(e.external_url), video_youtube: clean(e.video_youtube), real_youtube: clean(e.real_youtube) };
+    if (Object.values(links).some((l) => l && !l.startsWith("https://"))) {
+      setMsg("🔗 Links müssen mit https:// beginnen");
       return;
     }
     setBusy(true);
     try {
-      await api.savePodcast({ ...e, external_url: link, episode: e.episode ? Number(e.episode) : null });
+      await api.savePodcast({ ...e, ...links, simulation: e.simulation || null, episode: e.episode ? Number(e.episode) : null });
       onClose();
     } catch (err) {
       setMsg(`${t("errorGeneric")} ${err instanceof Error ? err.message : ""}`);
@@ -131,13 +142,46 @@ function EpisodeEditor({ initial, onClose }: { initial: Partial<PodcastEpisode>;
       </label>
       <label className="field">
         {t("admAudioFile")}
-        <input type="file" accept="audio/*" onChange={(x) => upload(x.target.files?.[0])} />
+        <input type="file" accept="audio/*" onChange={(x) => upload(x.target.files?.[0], "audio_url")} />
       </label>
       {e.audio_url && <audio src={e.audio_url} controls style={{ width: "100%" }} />}
       <label className="field">
         {t("admExternalUrl")}
         <input type="url" placeholder="https://open.spotify.com/…" value={e.external_url ?? ""} onChange={(x) => set("external_url", x.target.value)} />
       </label>
+      <fieldset className="pod-fieldset">
+        <label className="field">
+          {t("admPodVideo")}
+          <input type="file" accept="video/*" onChange={(x) => upload(x.target.files?.[0], "video_url")} />
+        </label>
+        {e.video_url && <video src={e.video_url} controls style={{ width: "100%", maxWidth: 360, borderRadius: 12 }} />}
+        <label className="field">
+          {t("admPodVideoYt")}
+          <input type="url" placeholder="https://youtu.be/…" value={e.video_youtube ?? ""} onChange={(x) => set("video_youtube", x.target.value)} />
+        </label>
+      </fieldset>
+      <fieldset className="pod-fieldset">
+        <label className="field">
+          {t("admSimulation")}
+          <select value={e.simulation ?? ""} onChange={(x) => set("simulation", x.target.value || null)}>
+            <option value="">{t("admSimulationNone")}</option>
+            {Object.entries(SIM_INFO).map(([key, sim]) => (
+              <option key={key} value={key}>
+                {sim.icon} {t(sim.label)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          {t("admRealVideo")}
+          <input type="file" accept="video/*" onChange={(x) => upload(x.target.files?.[0], "real_video_url")} />
+        </label>
+        {e.real_video_url && <video src={e.real_video_url} controls style={{ width: "100%", maxWidth: 360, borderRadius: 12 }} />}
+        <label className="field">
+          {t("admRealVideoYt")}
+          <input type="url" placeholder="https://youtu.be/…" value={e.real_youtube ?? ""} onChange={(x) => set("real_youtube", x.target.value)} />
+        </label>
+      </fieldset>
       <label className="row" style={{ fontWeight: 700 }}>
         <input type="checkbox" checked={!!e.published} onChange={(x) => set("published", x.target.checked)} />
         {t("fPublished")}

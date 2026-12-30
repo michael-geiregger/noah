@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import { ADMIN_CHANGED } from "@/lib/adminEvents";
 import { getApi } from "@/lib/data";
 import { useAccount } from "@/lib/useAccount";
-import { SwitchPanel } from "./SwitchPanel";
 import { LANGS, LANG_LABEL, useI18n, type DictKey } from "@/lib/i18n";
 
 const LINKS: { href: string; icon: string; label: DictKey }[] = [
@@ -82,7 +81,6 @@ export function TopBar() {
           <Link href="/konto" className={`account-btn ${isActive("/konto") ? "active" : ""}`} aria-label={t("navAccount")} title={t("navAccount")}>
             {profile ? profile.avatar : "👤"}
           </Link>
-          <SwitchPanel />
           <div className="seg">
             <button onClick={toggleTheme} aria-label={theme === "dark" ? t("themeLight") : t("themeDark")}>
               {theme === "dark" ? "☀️" : "🌙"}

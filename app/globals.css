@@ -330,13 +330,8 @@ input[type="range"] { padding: 0; accent-color: var(--primary); height: 28px; }
 }
 .episode audio { width: 100%; margin-top: 8px; }
 
-/* 🎛️ Schalter-Panel */
-.switch-panel { position: relative; }
-.switch-pop {
-  position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(320px, calc(100vw - 32px));
-  background: var(--surface); border: 2px solid var(--border); border-radius: 16px; box-shadow: var(--shadow);
-  padding: 12px; display: flex; flex-direction: column; gap: 12px;
-}
+/* Schalter (Podcast-Seite) */
+.switch-card { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
 .switch-row { display: flex; align-items: center; gap: 10px; }
 .toggle {
   position: relative; flex-shrink: 0; width: 66px; height: 32px; border-radius: 999px; border: 0; cursor: pointer;
@@ -353,3 +348,6 @@ input[type="range"] { padding: 0; accent-color: var(--primary); height: 28px; }
 .toggle.on .toggle-text { right: auto; left: 9px; }
 .toggle:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .toggle, .toggle .knob { transition: none; } }
+.episode-extra { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+@media (max-width: 480px) { .episode { flex-direction: column; } }
+.pod-fieldset { border: 2px dashed var(--border); border-radius: 14px; padding: 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }

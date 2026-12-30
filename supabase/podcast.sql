@@ -1,4 +1,4 @@
--- TPWE-Podcast: Folgen, die Noah im Admin einstellt (für alle frei zu hören)
+-- TPWE-Podcast: Folgen, die Noah im Admin einstellt (für alle frei)
 -- In Supabase: SQL Editor → New query → alles einfügen → Run.
 -- (Läuft nach schema.sql. Kann gefahrlos mehrmals ausgeführt werden.)
 
@@ -15,6 +15,18 @@ create table if not exists public.podcast_episodes (
   emoji text not null default '🎙️',
   published boolean not null default true
 );
+
+-- Podcast als Video (Schalter "Video anzeigen")
+alter table public.podcast_episodes add column if not exists video_url text;
+alter table public.podcast_episodes add column if not exists video_youtube text
+  check (video_youtube is null or video_youtube ~ '^https://');
+-- Simulation zur Folge + echtes Experiment (Schalter "Kinder-Version")
+alter table public.podcast_episodes add column if not exists simulation text
+  check (simulation in ('rakete', 'planeten', 'wippe', 'stromkreis'));
+alter table public.podcast_episodes add column if not exists real_video_url text;
+alter table public.podcast_episodes add column if not exists real_youtube text
+  check (real_youtube is null or real_youtube ~ '^https://');
+
 alter table public.podcast_episodes enable row level security;
 revoke all on public.podcast_episodes from anon, authenticated;
 grant select on public.podcast_episodes to anon, authenticated;

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { BackLink } from "@/components/BackLink";
-import { RealExperiment } from "@/components/RealExperiment";
 import { useI18n } from "@/lib/i18n";
 
 const SLOTS = 4; // Plätze pro Seite
@@ -86,7 +85,6 @@ export default function SeesawPage() {
           </button>
         </div>
       </div>
-      <RealExperiment sim="wippe" />
     </>
   );
 }

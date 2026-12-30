@@ -103,13 +103,15 @@ Vorher die Platzhalter auf `/rechtliches` (Impressum, AGB, Widerruf, Datenschutz
 Alle Sicherheitsregeln (wer was lesen/ändern darf) sind in den SQL-Dateien festgelegt und wurden
 gegen eine echte PostgreSQL-Datenbank getestet.
 
-### Schalter 🎛️ (oben in der Leiste)
-- **Videos anzeigen**: aus = in der ganzen App keine Videos (Videos-Seite, echte Experimente).
-- **Kinder-Version**: an = bei den Simulationen nur die Simulation; aus (Normal) = Simulation + Noahs Video vom echten Experiment.
-- Noah ordnet im Admin beim Video zu, zu welcher Simulation es gehört. Dafür einmal `supabase/experimente.sql` ausführen.
-
 ### Podcast einrichten
-**Supabase → SQL Editor**: `supabase/podcast.sql` einfügen → *Run*. Bis dahin zeigt die Podcast-Seite „Bald gibt's hier den TPWE-Podcast!“.
+**Supabase → SQL Editor**: `supabase/podcast.sql` einfügen → *Run* (auch erneut, wenn eine ältere Version schon lief).
+Bis dahin zeigt die Podcast-Seite „Bald gibt's hier den TPWE-Podcast!“.
+
+Auf der Podcast-Seite gibt es zwei Schalter (jedes Gerät merkt sie sich):
+- **🎥 Video anzeigen**: an = Folge als Video; aus = nur anhören (Audio-Datei, sonst Ton der Video-Datei).
+- **🧒 Kinder-Version**: an = nur die Simulation zur Folge; aus (Normal) = Simulation + Video vom echten Experiment.
+
+Pro Folge stellt Noah im Admin ein: Audio, Podcast-Video (Datei oder YouTube), Simulation, echtes Experiment (Datei oder YouTube).
 
 ### 5. Funkraum (Video-Calls) einrichten
 1. **Supabase → SQL Editor**: `supabase/funkraum.sql` einfügen → *Run*.

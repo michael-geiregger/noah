@@ -1,15 +1,12 @@
 "use client";
 
-// Die zwei Schalter oben in der Leiste – jedes Gerät merkt sich seine Auswahl.
+// Die zwei Schalter auf der Podcast-Seite – jedes Gerät merkt sich seine Auswahl.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-export const SIMULATIONS = ["rakete", "planeten", "wippe", "stromkreis"] as const;
-export type SimulationKey = (typeof SIMULATIONS)[number];
-
 type Settings = {
-  /** Schalter 1: Videos in der ganzen App anzeigen */
+  /** Schalter 1: Podcast-Folgen als Video zeigen (aus = nur Ton) */
   showVideos: boolean;
-  /** Schalter 2: Kinder-Version = nur Simulation; aus = Simulation + echtes Experiment */
+  /** Schalter 2: Kinder-Version = nur Simulation zur Folge; aus = Simulation + echtes Experiment */
   kidsMode: boolean;
   setShowVideos: (on: boolean) => void;
   setKidsMode: (on: boolean) => void;

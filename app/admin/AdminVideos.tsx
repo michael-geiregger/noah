@@ -3,16 +3,8 @@
 import { useState } from "react";
 import { getApi, type Video } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
-import { SIMULATIONS } from "@/lib/settings";
 import { useData } from "@/lib/useData";
 import { uploadErrorKey } from "./upload";
-
-const SIM_LABEL: Record<(typeof SIMULATIONS)[number], string> = {
-  rakete: "🚀 Raketen-Start",
-  planeten: "🪐 Planeten-Sprung",
-  wippe: "⚖️ Wippe",
-  stromkreis: "💡 Stromkreis",
-};
 
 const EMPTY: Partial<Video> = { title: "", description: "", topic: "", published: true };
 
@@ -46,13 +38,7 @@ export function AdminVideos() {
             <div className="thumb">🎬</div>
             <div className="grow">
               <strong>{v.title}</strong> {!v.published && <span className="pill">🙈 {t("hidden")}</span>}
-              {(v.topic || v.simulation) && (
-                <div className="muted">
-                  {v.topic}
-                  {v.topic && v.simulation ? " · " : ""}
-                  {v.simulation ? `🔬 ${SIM_LABEL[v.simulation as keyof typeof SIM_LABEL] ?? v.simulation}` : ""}
-                </div>
-              )}
+              {v.topic && <div className="muted">{v.topic}</div>}
             </div>
             <button className="btn small" onClick={() => setEditing(v)}>
               ✏️ {t("edit")}
@@ -101,10 +87,7 @@ function VideoEditor({ initial, onClose }: { initial: Partial<Video>; onClose: (
     e.preventDefault();
     setBusy(true);
     try {
-      // "simulation" nur mitschicken, wenn es die Spalte schon gibt oder etwas gewählt ist
-      const payload = { ...v };
-      if (!("simulation" in initial) && !payload.simulation) delete payload.simulation;
-      await api.saveVideo(payload);
+      await api.saveVideo(v);
       onClose();
     } catch (err) {
       setMsg(`${t("errorGeneric")} ${err instanceof Error ? err.message : ""}`);
@@ -126,17 +109,6 @@ function VideoEditor({ initial, onClose }: { initial: Partial<Video>; onClose: (
       <label className="field">
         {t("fDesc")}
         <textarea value={v.description ?? ""} onChange={(e) => set("description", e.target.value)} rows={3} />
-      </label>
-      <label className="field">
-        🔬 {t("admSimulation")}
-        <select value={v.simulation ?? ""} onChange={(e) => set("simulation", e.target.value || null)}>
-          <option value="">{t("admSimulationNone")}</option>
-          {SIMULATIONS.map((sim) => (
-            <option key={sim} value={sim}>
-              {SIM_LABEL[sim]}
-            </option>
-          ))}
-        </select>
       </label>
       <label className="field">
         {t("fVideoFile")}
