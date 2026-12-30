@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CircuitBuilder } from "@/components/CircuitBuilder";
 import { SimFrame } from "@/components/SimFrame";
+import { SyncedVideo } from "@/components/SyncedVideo";
+import { lastStepTime } from "@/lib/circuit";
 import { Toggle } from "@/components/Toggle";
 import { getApi, type PodcastEpisode } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
@@ -106,9 +109,12 @@ function Episode({ e, showVideos, kidsMode }: { e: PodcastEpisode; showVideos: b
 function SimAndReal({ e, sim, showVideos, kidsMode, title }: { e: PodcastEpisode; sim: string | null; showVideos: boolean; kidsMode: boolean; title: string }) {
   const { t } = useI18n();
   const [simBig, setSimBig] = useState(false);
+  const [videoTime, setVideoTime] = useState(0);
   const info = sim ? SIM_INFO[sim] : null;
   const hasReal = !!(e.real_video_url || e.real_youtube);
   const showReal = !kidsMode && hasReal && showVideos;
+  // Stromkreis mit aufgenommener Zeitleiste: baut sich synchron zum Video auf
+  const circuit = sim === "stromkreis" && e.circuit?.steps?.length ? e.circuit : null;
 
   if (!info && !(hasReal && !kidsMode)) return null;
 
@@ -118,22 +124,43 @@ function SimAndReal({ e, sim, showVideos, kidsMode, title }: { e: PodcastEpisode
     </Link>
   );
 
+  const toggle = (
+    <button type="button" className="sim-size-btn" onClick={() => setSimBig(!simBig)} aria-label={simBig ? t("podSimSmaller") : t("podSimBigger")}>
+      {simBig ? `⤡ ${t("podSimSmaller")}` : `⤢ ${t("podSimBigger")}`}
+    </button>
+  );
+
   // Normal + Experiment-Video: EIN Bild – echtes Experiment groß, Simulation klein in der Ecke (ein Viertel)
   if (showReal) {
+    let overlay: React.ReactNode = null;
+    if (circuit) {
+      overlay = simBig ? (
+        <div className="circuit-full">
+          <CircuitBuilder circuit={circuit} time={videoTime} />
+          {toggle}
+        </div>
+      ) : (
+        <div className="sim-pip circuit-pip">
+          <CircuitBuilder circuit={circuit} time={videoTime} bare />
+          {toggle}
+        </div>
+      );
+    } else if (info) {
+      overlay = simBig ? (
+        <div style={{ position: "absolute", inset: 0, zIndex: 2 }}>
+          <SimFrame sim={sim!} onToggle={() => setSimBig(false)} />
+        </div>
+      ) : (
+        <SimFrame sim={sim!} mini onToggle={() => setSimBig(true)} />
+      );
+    }
     return (
       <div className="episode-extra">
         <strong>🔬 {t("realTitle")}{info ? ` + 🎮 ${t(info.label)}` : ""}</strong>
         <span className="muted" style={{ fontSize: "0.9rem" }}>⚠️ {t("realSafety")}</span>
         <div className="sim-stage">
-          <VideoPlayer file={e.real_video_url} youtube={e.real_youtube} title={`${title} – ${t("realTitle")}`} />
-          {info &&
-            (simBig ? (
-              <div style={{ position: "absolute", inset: 0, zIndex: 2 }}>
-                <SimFrame sim={sim!} onToggle={() => setSimBig(false)} />
-              </div>
-            ) : (
-              <SimFrame sim={sim!} mini onToggle={() => setSimBig(true)} />
-            ))}
+          <SyncedVideo file={e.real_video_url} youtube={e.real_youtube} title={`${title} – ${t("realTitle")}`} onTime={setVideoTime} />
+          {overlay}
         </div>
         {openLink}
       </div>
@@ -146,11 +173,49 @@ function SimAndReal({ e, sim, showVideos, kidsMode, title }: { e: PodcastEpisode
       {info && (
         <>
           <strong>🎮 {t("podSimTitle")}</strong>
-          <SimFrame sim={sim!} />
+          {circuit ? <CircuitPlayback circuit={circuit} /> : <SimFrame sim={sim!} />}
           {openLink}
         </>
       )}
       {!kidsMode && hasReal && !showVideos && <span>🙈 {t("realVideosOff")}</span>}
+    </div>
+  );
+}
+
+/** Ohne Video: fertige Schaltung zeigen, mit Knopf "Aufbau abspielen" (zeigt die Schritte nacheinander) */
+function CircuitPlayback({ circuit }: { circuit: NonNullable<PodcastEpisode["circuit"]> }) {
+  const { t } = useI18n();
+  const end = lastStepTime(circuit);
+  const [time, setTime] = useState<number | undefined>(undefined);
+  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  useEffect(() => () => clearInterval(timer.current), []);
+
+  const play = () => {
+    clearInterval(timer.current);
+    // Schritt für Schritt, etwa eine Sekunde pro Bauschritt
+    const times = [...new Set(circuit.steps.map((s) => s.t))].sort((a, b) => a - b);
+    let i = 0;
+    setTime(-1);
+    timer.current = setInterval(() => {
+      if (i >= times.length) {
+        clearInterval(timer.current);
+        setTime(undefined);
+        return;
+      }
+      setTime(times[i++]);
+    }, 900);
+  };
+
+  return (
+    <div className="form" style={{ gap: 8 }}>
+      <CircuitBuilder circuit={circuit} time={time} />
+      {end > 0 || circuit.steps.length > 1 ? (
+        <div>
+          <button className="btn small" onClick={play}>
+            ▶️ {t("cbPlay")}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

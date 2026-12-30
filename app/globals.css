@@ -372,3 +372,36 @@ html[data-embed] body { background-image: none; }
   position: absolute; top: 6px; right: 6px; z-index: 3; border: 0; border-radius: 10px; padding: 4px 8px;
   background: rgba(31, 42, 68, 0.85); color: #fff; font: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer;
 }
+
+/* Stromkreis-Baukasten */
+.circuit { display: flex; flex-direction: column; gap: 10px; }
+.circuit-board { width: 100%; height: auto; display: block; border-radius: 18px; touch-action: manipulation; user-select: none; }
+.cb-bg { fill: #f3f6ee; stroke: var(--border); stroke-width: 2; }
+:root[data-theme="dark"] .cb-bg { fill: #e9eee2; }
+.cb-dot { fill: #b8c4a8; }
+.cb-dot.active { fill: var(--primary); }
+.cb-end { fill: #c9a227; stroke: #6b5512; stroke-width: 1; }
+.cb-flow { stroke: #ffd43b; stroke-dasharray: 4 10; stroke-linecap: round; animation: cb-flow 0.6s linear infinite; pointer-events: none; }
+@keyframes cb-flow { to { stroke-dashoffset: -14; } }
+.cb-spin { animation: cb-spin 0.35s linear infinite; transform-origin: 0 0; }
+@keyframes cb-spin { to { transform: rotate(360deg); } }
+.cb-buzz { animation: cb-buzz 0.25s ease-in-out infinite alternate; }
+@keyframes cb-buzz { from { opacity: 0.3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cb-flow, .cb-spin, .cb-buzz { animation: none; } }
+.cb-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.cb-tools button {
+  border: 2px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.85rem;
+  font-weight: 800; padding: 6px 10px; border-radius: 10px; cursor: pointer;
+}
+.cb-tools button.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.cb-tools button:disabled { opacity: 0.4; cursor: not-allowed; }
+.cb-hint { margin: 0; font-size: 0.9rem; }
+.cb-status { margin: 0; font-weight: 800; text-align: center; }
+.circuit-pip { display: grid; place-items: center; padding: 4px; background: #f3f6ee; }
+.circuit-pip .circuit-board { max-height: 100%; }
+.circuit-full { position: absolute; inset: 0; z-index: 2; background: var(--surface); border-radius: 14px; overflow: auto; padding: 8px; }
+.steps-list { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
+.steps-list .row { flex-wrap: nowrap; }
+.steps-list input { width: 90px; padding: 4px 6px; }
+.yt-box { overflow: hidden; }
+.yt-box iframe { width: 100%; height: 100%; border: 0; display: block; }

@@ -12,7 +12,7 @@ export function SimFrame({ sim, mini, onToggle }: { sim: string; mini?: boolean;
     <div className={mini ? "sim-pip" : "sim-full"}>
       <iframe src={`${info.href}?embed=1`} title={`${info.icon} ${t(info.label)}`} loading="lazy" />
       {onToggle && (
-        <button className="sim-size-btn" onClick={onToggle} aria-label={mini ? t("podSimBigger") : t("podSimSmaller")}>
+        <button type="button" className="sim-size-btn" onClick={onToggle} aria-label={mini ? t("podSimBigger") : t("podSimSmaller")}>
           {mini ? `⤢ ${t("podSimBigger")}` : `⤡ ${t("podSimSmaller")}`}
         </button>
       )}

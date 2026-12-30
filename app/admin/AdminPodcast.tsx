@@ -4,6 +4,7 @@ import { useState } from "react";
 import { getApi, type PodcastEpisode } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
 import { SIM_INFO } from "@/lib/simulations";
+import { CircuitRecorder } from "./CircuitRecorder";
 import { useData } from "@/lib/useData";
 
 export function AdminPodcast() {
@@ -51,6 +52,7 @@ export function AdminPodcast() {
                   e.external_url && "🔗 Link",
                   e.simulation && `🎮 ${SIM_INFO[e.simulation] ? t(SIM_INFO[e.simulation].label) : e.simulation}`,
                   (e.real_video_url || e.real_youtube) && "🔬 echt",
+                  e.circuit?.steps?.length && `⚡ ${e.circuit.steps.length} Schritte`,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -182,6 +184,9 @@ function EpisodeEditor({ initial, onClose }: { initial: Partial<PodcastEpisode>;
           <input type="url" placeholder="https://youtu.be/…" value={e.real_youtube ?? ""} onChange={(x) => set("real_youtube", x.target.value)} />
         </label>
       </fieldset>
+      {e.simulation === "stromkreis" && (
+        <CircuitRecorder circuit={e.circuit} onChange={(c) => set("circuit", c)} videoFile={e.real_video_url} videoYoutube={e.real_youtube} />
+      )}
       <label className="row" style={{ fontWeight: 700 }}>
         <input type="checkbox" checked={!!e.published} onChange={(x) => set("published", x.target.checked)} />
         {t("fPublished")}

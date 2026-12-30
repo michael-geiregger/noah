@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { CircuitBuilder } from "@/components/CircuitBuilder";
+import { EMPTY_CIRCUIT, exampleCircuits, type Circuit } from "@/lib/circuit";
 import { BackLink } from "@/components/BackLink";
 import { useI18n, type Tri } from "@/lib/i18n";
 
@@ -14,7 +16,7 @@ const MATERIALS: { icon: string; name: Tri; conducts: boolean }[] = [
   { icon: "🧻", name: { de: "Papier", en: "Paper", ja: "紙" }, conducts: false },
 ];
 
-export default function CircuitPage() {
+function ConductorTest() {
   const { t, lang } = useI18n();
   const [mat, setMat] = useState<number | null>(null);
   const [on, setOn] = useState(false);
@@ -25,8 +27,6 @@ export default function CircuitPage() {
 
   return (
     <>
-      <BackLink href="/spielen" />
-      <h1>💡 {t("simCircuit")}</h1>
       <p className="muted">{t("circuitHelp")}</p>
 
       <div className="card form">
@@ -72,5 +72,58 @@ export default function CircuitPage() {
         </div>
       </div>
     </>
+  );
+}
+
+export default function CircuitPage() {
+  const { t } = useI18n();
+  const [tab, setTab] = useState<"build" | "test">("build");
+  return (
+    <>
+      <BackLink href="/spielen" />
+      <h1>💡 {t("simCircuit")}</h1>
+      <div className="tabs">
+        <button className={tab === "build" ? "on" : ""} onClick={() => setTab("build")}>
+          🔧 {t("cbTabBuild")}
+        </button>
+        <button className={tab === "test" ? "on" : ""} onClick={() => setTab("test")}>
+          🪙 {t("cbTabTest")}
+        </button>
+      </div>
+      {tab === "build" ? <FreeBuild /> : <ConductorTest />}
+    </>
+  );
+}
+
+/** Freies Bauen mit Beispielen zum Laden */
+function FreeBuild() {
+  const { t } = useI18n();
+  const examples = exampleCircuits();
+  const [circuit, setCircuit] = useState<Circuit>(() => ({ v: 1, steps: examples[0].steps() }));
+  return (
+    <div className="card form">
+      <div className="row">
+        <label className="field" style={{ flex: "1 1 220px" }}>
+          📚 {t("cbExamples")}
+          <select
+            defaultValue={examples[0].key}
+            onChange={(e) => {
+              const ex = examples.find((x) => x.key === e.target.value);
+              if (ex) setCircuit({ v: 1, steps: ex.steps() });
+            }}
+          >
+            {examples.map((ex) => (
+              <option key={ex.key} value={ex.key}>
+                {t(ex.key as Parameters<typeof t>[0])}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="btn secondary small" style={{ alignSelf: "flex-end" }} onClick={() => setCircuit(EMPTY_CIRCUIT)}>
+          🧹 {t("cbClear")}
+        </button>
+      </div>
+      <CircuitBuilder circuit={circuit} editable onChange={setCircuit} />
+    </div>
   );
 }

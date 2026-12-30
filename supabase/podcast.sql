@@ -26,6 +26,9 @@ alter table public.podcast_episodes add column if not exists simulation text
 alter table public.podcast_episodes add column if not exists real_video_url text;
 alter table public.podcast_episodes add column if not exists real_youtube text
   check (real_youtube is null or real_youtube ~ '^https://');
+-- Stromkreis, der sich synchron zum Experiment-Video aufbaut (Zeitleiste der Bauschritte)
+alter table public.podcast_episodes add column if not exists circuit jsonb
+  check (circuit is null or octet_length(circuit::text) < 200000);
 
 alter table public.podcast_episodes enable row level security;
 revoke all on public.podcast_episodes from anon, authenticated;

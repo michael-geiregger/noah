@@ -1,0 +1,315 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { arduinoPins, COLS, newPartId, ROWS, simulate, stateAt, TWO_POLE, type Circuit, type Part, type PartType, type Pt, type SimResult, type Step } from "@/lib/circuit";
+import { useI18n, type DictKey } from "@/lib/i18n";
+
+const CELL = 50;
+const PAD = 25;
+const W = PAD * 2 + CELL * (COLS - 1);
+const H = PAD * 2 + CELL * (ROWS - 1);
+const X = (p: Pt) => PAD + p.x * CELL;
+const Y = (p: Pt) => PAD + p.y * CELL;
+
+export const PART_INFO: Record<PartType, { icon: string; label: DictKey }> = {
+  battery: { icon: "🔋", label: "cbBattery" },
+  wire: { icon: "〰️", label: "cbWire" },
+  lamp: { icon: "💡", label: "cbLamp" },
+  switch: { icon: "🔘", label: "cbSwitch" },
+  button: { icon: "🔴", label: "cbButton" },
+  led: { icon: "🔺", label: "cbLed" },
+  resistor: { icon: "▭", label: "cbResistor" },
+  motor: { icon: "⚙️", label: "cbMotor" },
+  buzzer: { icon: "🔔", label: "cbBuzzer" },
+  arduino: { icon: "🟦", label: "cbArduino" },
+};
+const TOOLS: PartType[] = ["wire", "battery", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "arduino"];
+const WIRE_COLORS = ["#d64545", "#2f8fd8", "#1f9d55", "#f08c00", "#7048e8", "#1f2a44"];
+
+type Tool = PartType | "use" | "delete";
+
+type Props = {
+  circuit: Circuit;
+  /** Zeitpunkt im Video (Sekunden) – zeigt den Aufbau bis dahin. Ohne: alles. */
+  time?: number;
+  /** Bauen erlaubt; neue Schritte bekommen recordTime als Zeitstempel */
+  editable?: boolean;
+  recordTime?: number;
+  onChange?: (c: Circuit) => void;
+  /** Nur das Brett (für das Mini-Bild im Video) */
+  bare?: boolean;
+};
+
+export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChange, bare }: Props) {
+  const { t } = useI18n();
+  const [tool, setTool] = useState<Tool>(editable ? "wire" : "use");
+  const [first, setFirst] = useState<Pt | null>(null);
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [clock, setClock] = useState(0);
+
+  const state = useMemo(() => stateAt(circuit, time ?? Infinity), [circuit, time]);
+  const closed = { ...state.closed, ...overrides };
+  // Zeitleisten-Änderung (z. B. Schalter im Video umgelegt) hat Vorrang vor eigenem Klicken
+  const closedKey = JSON.stringify(state.closed);
+  useEffect(() => setOverrides({}), [closedKey]);
+
+  // Arduino-Pin 13 blinkt im Sekundentakt (im Video: nach Videozeit)
+  useEffect(() => {
+    if (time !== undefined || !state.parts.some((p) => p.type === "arduino")) return;
+    const timer = setInterval(() => setClock((c) => c + 1), 1000);
+    return () => clearInterval(timer);
+  }, [time, state.parts]);
+  const arduinoHigh = (time !== undefined ? Math.floor(time) : clock) % 2 === 0;
+
+  const sim = useMemo(() => simulate(state.parts, closed, arduinoHigh), [state.parts, closed, arduinoHigh]);
+
+  const addStep = (s: Step) => onChange?.({ ...circuit, steps: [...circuit.steps, s] });
+  const ts = Math.round(recordTime * 10) / 10;
+
+  const clickPoint = (p: Pt) => {
+    if (!editable || tool === "use" || tool === "delete") return;
+    if (tool === "arduino") {
+      if (p.x > COLS - 3) return; // 3 Pins müssen Platz haben
+      addStep({ t: ts, kind: "add", part: { id: newPartId(), type: "arduino", a: p } });
+      return;
+    }
+    if (!first) return setFirst(p);
+    if (first.x === p.x && first.y === p.y) return setFirst(null);
+    addStep({ t: ts, kind: "add", part: { id: newPartId(), type: tool, a: first, b: p } });
+    setFirst(null);
+  };
+
+  const clickPart = (p: Part) => {
+    if (editable && tool === "delete") return addStep({ t: ts, kind: "remove", id: p.id });
+    if (p.type === "switch" && (tool === "use" || !editable)) {
+      const on = !closed[p.id];
+      if (editable) addStep({ t: ts, kind: "toggle", id: p.id, on });
+      else setOverrides((o) => ({ ...o, [p.id]: on }));
+    }
+  };
+  const press = (p: Part, down: boolean) => {
+    if (p.type !== "button" || (editable && tool !== "use")) return;
+    if (editable) {
+      // Beim Bauen/Aufnehmen: Taster-Druck als Schritt merken (nur bei echter Änderung)
+      if (!!closed[p.id] !== down) addStep({ t: ts, kind: "toggle", id: p.id, on: down });
+    } else setOverrides((o) => ({ ...o, [p.id]: down }));
+  };
+
+  const board = (
+    <svg viewBox={`0 0 ${W} ${H}`} className="circuit-board" role="img" aria-label={t("cbTitle")}>
+      <rect x={0} y={0} width={W} height={H} rx={18} className="cb-bg" />
+      {Array.from({ length: COLS * ROWS }, (_, i) => {
+        const p = { x: i % COLS, y: Math.floor(i / COLS) };
+        const active = first && first.x === p.x && first.y === p.y;
+        return (
+          <g key={i} onClick={() => clickPoint(p)} style={{ cursor: editable && tool !== "use" && tool !== "delete" ? "pointer" : "default" }}>
+            <circle cx={X(p)} cy={Y(p)} r={14} fill="transparent" />
+            <circle cx={X(p)} cy={Y(p)} r={active ? 7 : 3} className={active ? "cb-dot active" : "cb-dot"} />
+          </g>
+        );
+      })}
+      {/* Beim Bauen gehen Klicks durch die Bauteile hindurch auf die Punkte – so kann man anschließen */}
+      <g style={{ pointerEvents: editable && tool !== "use" && tool !== "delete" ? "none" : "auto" }}>
+        {/* Arduino zuletzt zeichnen, damit Kabel unter der Platine verschwinden */}
+        {[...state.parts.filter((p) => p.type !== "arduino"), ...state.parts.filter((p) => p.type === "arduino")].map((p) => (
+          <PartView key={p.id} p={p} sim={sim} closed={!!closed[p.id]} arduinoHigh={arduinoHigh} onClick={() => clickPart(p)} onPress={(d) => press(p, d)} />
+        ))}
+      </g>
+    </svg>
+  );
+
+  if (bare) return board;
+
+  return (
+    <div className="circuit">
+      {editable && (
+        <div className="cb-tools" role="toolbar" aria-label={t("cbTools")}>
+          {TOOLS.map((tp) => (
+            <button type="button" key={tp} className={tool === tp ? "on" : ""} onClick={() => { setTool(tp); setFirst(null); }} title={t(PART_INFO[tp].label)}>
+              <span aria-hidden>{PART_INFO[tp].icon}</span> {t(PART_INFO[tp].label)}
+            </button>
+          ))}
+          <button type="button" className={tool === "use" ? "on" : ""} onClick={() => { setTool("use"); setFirst(null); }}>✋ {t("cbUse")}</button>
+          <button type="button" className={tool === "delete" ? "on" : ""} onClick={() => { setTool("delete"); setFirst(null); }}>🗑️ {t("cbDelete")}</button>
+          <button type="button" onClick={() => onChange?.({ ...circuit, steps: circuit.steps.slice(0, -1) })} disabled={!circuit.steps.length}>↩️ {t("cbUndo")}</button>
+        </div>
+      )}
+      {editable && tool !== "use" && tool !== "delete" && (
+        <p className="muted cb-hint">{tool === "arduino" ? t("cbHintArduino") : first ? t("cbHintSecond") : t("cbHintFirst")}</p>
+      )}
+      {board}
+      <Status sim={sim} parts={state.parts} />
+    </div>
+  );
+}
+
+function Status({ sim, parts }: { sim: SimResult; parts: Part[] }) {
+  const { t } = useI18n();
+  const msgs: string[] = [];
+  if (sim.short) msgs.push(`⚠️ ${t("cbShort")}`);
+  if (Object.values(sim.ledBurnt).some(Boolean)) msgs.push(`💥 ${t("cbLedBurnt")}`);
+  if (!parts.length) msgs.push(t("cbEmpty"));
+  else if (!msgs.length) {
+    const flowing = Object.values(sim.current).some((i) => Math.abs(i) > 0.001);
+    msgs.push(flowing ? `⚡ ${t("cbFlowing")}` : `🔌 ${t("cbNoFlow")}`);
+  }
+  return <p className={`cb-status ${sim.short ? "err" : ""}`}>{msgs.join("  ")}</p>;
+}
+
+function PartView({ p, sim, closed, arduinoHigh, onClick, onPress }: { p: Part; sim: SimResult; closed: boolean; arduinoHigh: boolean; onClick: () => void; onPress: (down: boolean) => void }) {
+  if (p.type === "arduino") return <ArduinoView p={p} high={arduinoHigh} onClick={onClick} />;
+  if (!p.b) return null;
+  const x1 = X(p.a), y1 = Y(p.a), x2 = X(p.b), y2 = Y(p.b);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+  const i = sim.current[p.id] ?? 0;
+  const flowing = Math.abs(i) > 0.001;
+  const color = p.type === "wire" ? WIRE_COLORS[[...p.id].reduce((s, c) => s + c.charCodeAt(0), 0) % WIRE_COLORS.length] : "#b08d57";
+
+  return (
+    <g
+      className={`cb-part cb-${p.type}`}
+      onClick={onClick}
+      onPointerDown={() => onPress(true)}
+      onPointerUp={() => onPress(false)}
+      onPointerLeave={() => onPress(false)}
+      style={{ cursor: "pointer" }}
+    >
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={20} />
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={p.type === "wire" ? 5 : 3} strokeLinecap="round" />
+      {flowing && (
+        <line
+          x1={i >= 0 ? x1 : x2} y1={i >= 0 ? y1 : y2} x2={i >= 0 ? x2 : x1} y2={i >= 0 ? y2 : y1}
+          className="cb-flow" strokeWidth={p.type === "wire" ? 2.5 : 2}
+        />
+      )}
+      <circle cx={x1} cy={y1} r={4} className="cb-end" />
+      <circle cx={x2} cy={y2} r={4} className="cb-end" />
+      {p.type !== "wire" && (
+        <g transform={`translate(${mx} ${my}) rotate(${angle})`}>
+          <Symbol type={p.type} sim={sim} id={p.id} closed={closed} />
+        </g>
+      )}
+    </g>
+  );
+}
+
+function Symbol({ type, sim, id, closed }: { type: PartType; sim: SimResult; id: string; closed: boolean }) {
+  switch (type) {
+    case "battery":
+      return (
+        <g>
+          <rect x={-18} y={-11} width={36} height={22} rx={4} fill="#1f2a44" />
+          <rect x={10} y={-11} width={8} height={22} rx={2} fill="#f5c518" />
+          <text x={-12} y={4} fontSize={12} fill="#fff" fontWeight={900}>−</text>
+          <text x={11} y={4} fontSize={12} fill="#1f2a44" fontWeight={900}>+</text>
+        </g>
+      );
+    case "lamp": {
+      const lvl = sim.lamp[id] ?? 0;
+      return (
+        <g>
+          {lvl > 0.01 && <circle r={14 + 16 * lvl} fill="#ffe066" opacity={0.25 + 0.45 * lvl} />}
+          <circle r={13} fill={lvl > 0.01 ? `rgba(255,224,102,${0.4 + 0.6 * lvl})` : "#f1f3f5"} stroke="#1f2a44" strokeWidth={2} />
+          <path d="M-7,-7 L7,7 M-7,7 L7,-7" stroke="#1f2a44" strokeWidth={2} />
+        </g>
+      );
+    }
+    case "switch":
+      return (
+        <g>
+          <rect x={-18} y={-13} width={36} height={26} rx={6} fill="#fff" stroke="#1f2a44" strokeWidth={1.5} />
+          <circle cx={-10} cy={4} r={3} fill="#1f2a44" />
+          <circle cx={10} cy={4} r={3} fill="#1f2a44" />
+          <line x1={-10} y1={4} x2={closed ? 10 : 7} y2={closed ? 4 : -9} stroke={closed ? "#1f9d55" : "#d64545"} strokeWidth={3} strokeLinecap="round" />
+        </g>
+      );
+    case "button":
+      return (
+        <g>
+          <rect x={-16} y={-14} width={32} height={28} rx={6} fill="#fff" stroke="#1f2a44" strokeWidth={1.5} />
+          <circle r={9} fill={closed ? "#a61e1e" : "#e03131"} stroke="#1f2a44" strokeWidth={1.5} />
+        </g>
+      );
+    case "led": {
+      const on = sim.ledOn[id];
+      const burnt = sim.ledBurnt[id];
+      return (
+        <g>
+          {on && <circle r={20} fill="#ff6b6b" opacity={0.45} />}
+          <polygon points="-9,-10 -9,10 8,0" fill={burnt ? "#868e96" : on ? "#ff3b3b" : "#ffc9c9"} stroke="#1f2a44" strokeWidth={1.5} />
+          <line x1={9} y1={-10} x2={9} y2={10} stroke="#1f2a44" strokeWidth={2.5} />
+          {burnt && <text x={-8} y={-14} fontSize={14}>💨</text>}
+        </g>
+      );
+    }
+    case "resistor":
+      return (
+        <g>
+          <rect x={-16} y={-7} width={32} height={14} rx={6} fill="#e9c79a" stroke="#1f2a44" strokeWidth={1.5} />
+          <rect x={-9} y={-7} width={3} height={14} fill="#d64545" />
+          <rect x={-3} y={-7} width={3} height={14} fill="#d64545" />
+          <rect x={3} y={-7} width={3} height={14} fill="#7a4a1f" />
+        </g>
+      );
+    case "motor": {
+      const on = sim.motorOn[id];
+      return (
+        <g>
+          <circle r={15} fill="#dee2e6" stroke="#1f2a44" strokeWidth={2} />
+          <text x={-6} y={5} fontSize={14} fontWeight={900} fill="#1f2a44">M</text>
+          <g className={on ? "cb-spin" : ""}>
+            <path d="M0,-15 L4,-27 L-4,-27 Z M0,15 L4,27 L-4,27 Z" fill="#2f8fd8" />
+          </g>
+        </g>
+      );
+    }
+    case "buzzer": {
+      const on = sim.buzzerOn[id];
+      return (
+        <g>
+          <circle r={13} fill="#1f2a44" />
+          <circle r={4} fill="#868e96" />
+          {on && <path d="M17,-8 Q22,0 17,8 M21,-12 Q28,0 21,12" stroke="#f08c00" strokeWidth={2.5} fill="none" className="cb-buzz" />}
+        </g>
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+function ArduinoView({ p, high, onClick }: { p: Part; high: boolean; onClick: () => void }) {
+  const pins = arduinoPins(p);
+  const x0 = X(pins.gnd) - 20;
+  const y0 = Y(pins.gnd) - 58;
+  return (
+    <g onClick={onClick} style={{ cursor: "pointer" }} className="cb-part">
+      <rect x={x0} y={y0} width={CELL * 2 + 40} height={52} rx={6} fill="#00878f" stroke="#004d52" strokeWidth={2} />
+      <text x={x0 + 10} y={y0 + 20} fontSize={12} fontWeight={900} fill="#fff">ARDUINO</text>
+      <circle cx={x0 + CELL * 2 + 22} cy={y0 + 14} r={5} fill={high ? "#ffd43b" : "#495057"} />
+      <text x={x0 + CELL * 2 - 6} y={y0 + 18} fontSize={8} fill="#fff">L13</text>
+      {[
+        [pins.gnd, "GND"],
+        [pins.v5, "5V"],
+        [pins.d13, "D13"],
+      ].map(([pt, label]) => (
+        <g key={label as string}>
+          <line x1={X(pt as Pt)} y1={y0 + 52} x2={X(pt as Pt)} y2={Y(pt as Pt)} stroke="#004d52" strokeWidth={3} />
+          <circle cx={X(pt as Pt)} cy={Y(pt as Pt)} r={5} fill="#f5c518" stroke="#004d52" strokeWidth={1.5} />
+          <text x={X(pt as Pt)} y={y0 + 44} fontSize={10} fontWeight={800} fill="#fff" textAnchor="middle">{label as string}</text>
+        </g>
+      ))}
+    </g>
+  );
+}
+
+export function describeStep(s: Step, parts: Map<string, Part>, t: (k: DictKey) => string) {
+  if (s.kind === "add") return `➕ ${PART_INFO[s.part.type].icon} ${t(PART_INFO[s.part.type].label)}`;
+  const p = parts.get(s.id);
+  const name = p ? `${PART_INFO[p.type].icon} ${t(PART_INFO[p.type].label)}` : "?";
+  if (s.kind === "remove") return `➖ ${name}`;
+  return `🔁 ${name}: ${s.on ? t("setOn") : t("setOff")}`;
+}
+
+export { TWO_POLE };

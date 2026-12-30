@@ -44,6 +44,8 @@ export type PodcastEpisode = {
   /** Video vom echten Experiment: hochgeladen oder YouTube */
   real_video_url?: string | null;
   real_youtube?: string | null;
+  /** Stromkreis-Zeitleiste: baut sich synchron zum Experiment-Video auf */
+  circuit?: import("../circuit").Circuit | null;
   emoji: string;
   published: boolean;
 };

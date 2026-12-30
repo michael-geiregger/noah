@@ -1,0 +1,236 @@
+// Stromkreis-Baukasten: Bauteile, Zeitleiste (Aufbau synchron zum Video) und die Rechen-Engine.
+// Die Engine löst das Netzwerk mit Knotenanalyse (Kirchhoff): jeder Rasterpunkt ist ein Knoten.
+
+export const COLS = 12;
+export const ROWS = 8;
+
+export type PartType = "battery" | "wire" | "lamp" | "switch" | "button" | "led" | "resistor" | "motor" | "buzzer" | "arduino";
+export type Pt = { x: number; y: number };
+/** Zwei-Pol-Bauteile gehen von a nach b (Batterie: a = Minus, b = Plus; LED: a = Anode/lang, b = Kathode).
+ *  Arduino: a = Anker, Pins GND / 5V / D13 liegen rechts daneben. */
+export type Part = { id: string; type: PartType; a: Pt; b?: Pt };
+
+export type Step =
+  | { t: number; kind: "add"; part: Part }
+  | { t: number; kind: "toggle"; id: string; on: boolean }
+  | { t: number; kind: "remove"; id: string };
+
+export type Circuit = { v: 1; steps: Step[] };
+
+export const EMPTY_CIRCUIT: Circuit = { v: 1, steps: [] };
+
+export const TWO_POLE: PartType[] = ["battery", "wire", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer"];
+
+export function arduinoPins(p: Part) {
+  return { gnd: p.a, v5: { x: p.a.x + 1, y: p.a.y }, d13: { x: p.a.x + 2, y: p.a.y } };
+}
+
+/** Was ist zum Zeitpunkt t aufgebaut, und welche Schalter sind zu? */
+export function stateAt(c: Circuit | null | undefined, t = Infinity) {
+  const parts = new Map<string, Part>();
+  const closed: Record<string, boolean> = {};
+  const steps = [...(c?.steps ?? [])].sort((x, y) => x.t - y.t);
+  for (const s of steps) {
+    if (s.t > t) break;
+    if (s.kind === "add") parts.set(s.part.id, s.part);
+    else if (s.kind === "remove") parts.delete(s.id);
+    else closed[s.id] = s.on;
+  }
+  return { parts: [...parts.values()], closed };
+}
+
+export function lastStepTime(c: Circuit | null | undefined) {
+  return Math.max(0, ...(c?.steps ?? []).map((s) => s.t));
+}
+
+// ───────── Elektrik ─────────
+const BAT_V = 4.5;
+const BAT_R = 0.4;
+const LED_VF = 1.9;
+const LED_R = 12;
+const ARD_V = 5;
+const ARD_R = 20;
+const RES: Partial<Record<PartType, number>> = { wire: 0.02, switch: 0.02, button: 0.02, resistor: 220, lamp: 30, motor: 15, buzzer: 120 };
+
+export type SimResult = {
+  current: Record<string, number>; // Ampere, positiv = von a nach b
+  lamp: Record<string, number>; // Helligkeit 0..1
+  ledOn: Record<string, boolean>;
+  ledBurnt: Record<string, boolean>;
+  motorOn: Record<string, boolean>;
+  buzzerOn: Record<string, boolean>;
+  short: boolean;
+};
+
+const key = (p: Pt) => `${p.x},${p.y}`;
+
+function solveLinear(A: number[][], bVec: number[]) {
+  const n = bVec.length;
+  for (let c = 0; c < n; c++) {
+    let pivot = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[pivot][c])) pivot = r;
+    [A[c], A[pivot]] = [A[pivot], A[c]];
+    [bVec[c], bVec[pivot]] = [bVec[pivot], bVec[c]];
+    const d = A[c][c] || 1e-12;
+    for (let r = c + 1; r < n; r++) {
+      const f = A[r][c] / d;
+      if (!f) continue;
+      for (let k = c; k < n; k++) A[r][k] -= f * A[c][k];
+      bVec[r] -= f * bVec[c];
+    }
+  }
+  const x = new Array(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) {
+    let s = bVec[r];
+    for (let k = r + 1; k < n; k++) s -= A[r][k] * x[k];
+    x[r] = s / (A[r][r] || 1e-12);
+  }
+  return x;
+}
+
+/** Berechnet Ströme und Zustände. arduinoHigh = Pin 13 gerade an (blinkt). */
+export function simulate(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean): SimResult {
+  const idx = new Map<string, number>();
+  const node = (p: Pt) => {
+    const k = key(p);
+    if (!idx.has(k)) idx.set(k, idx.size);
+    return idx.get(k)!;
+  };
+  for (const p of parts) {
+    if (p.type === "arduino") {
+      const pins = arduinoPins(p);
+      node(pins.gnd), node(pins.v5), node(pins.d13);
+    } else if (p.b) node(p.a), node(p.b);
+  }
+  const n = idx.size;
+  const result: SimResult = { current: {}, lamp: {}, ledOn: {}, ledBurnt: {}, motorOn: {}, buzzerOn: {}, short: false };
+  if (!n) return result;
+
+  const ledOn: Record<string, boolean> = {};
+  let V: number[] = new Array(n).fill(0);
+
+  for (let iter = 0; iter < 12; iter++) {
+    const G = Array.from({ length: n }, () => new Array(n).fill(0));
+    const J = new Array(n).fill(0);
+    const cond = (a: number, b: number, g: number) => {
+      G[a][a] += g;
+      G[b][b] += g;
+      G[a][b] -= g;
+      G[b][a] -= g;
+    };
+    // Stromquelle: I fließt in "to" hinein und aus "from" heraus
+    const src = (from: number, to: number, i: number) => {
+      J[to] += i;
+      J[from] -= i;
+    };
+    for (let i = 0; i < n; i++) G[i][i] += 1e-9; // winzige Erdung gegen schwebende Teile
+
+    for (const p of parts) {
+      if (p.type === "arduino") {
+        const pins = arduinoPins(p);
+        const g = node(pins.gnd);
+        cond(g, node(pins.v5), 1 / ARD_R);
+        src(g, node(pins.v5), ARD_V / ARD_R);
+        cond(g, node(pins.d13), 1 / ARD_R);
+        if (arduinoHigh) src(g, node(pins.d13), ARD_V / ARD_R);
+        continue;
+      }
+      if (!p.b) continue;
+      const a = node(p.a);
+      const b = node(p.b);
+      if (a === b) continue;
+      if (p.type === "battery") {
+        cond(a, b, 1 / BAT_R);
+        src(a, b, BAT_V / BAT_R);
+      } else if (p.type === "led") {
+        if (ledOn[p.id]) {
+          cond(a, b, 1 / LED_R);
+          src(b, a, LED_VF / LED_R);
+        }
+      } else if ((p.type === "switch" || p.type === "button") && !closed[p.id]) {
+        // offen: kein Strom
+      } else {
+        cond(a, b, 1 / (RES[p.type] ?? 1));
+      }
+    }
+    V = solveLinear(G, J);
+
+    let changed = false;
+    for (const p of parts) {
+      if (p.type !== "led" || !p.b) continue;
+      const vab = V[node(p.a)] - V[node(p.b)];
+      const on = ledOn[p.id] ? (vab - LED_VF) / LED_R > 0 : vab > LED_VF + 0.01;
+      if (on !== !!ledOn[p.id]) {
+        ledOn[p.id] = on;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  for (const p of parts) {
+    if (p.type === "arduino" || !p.b) continue;
+    const va = V[node(p.a)];
+    const vb = V[node(p.b)];
+    let i = 0;
+    if (p.type === "battery") i = BAT_V / BAT_R - (vb - va) / BAT_R; // von − nach + durch die Batterie
+    else if (p.type === "led") i = ledOn[p.id] ? (va - vb - LED_VF) / LED_R : 0;
+    else if ((p.type === "switch" || p.type === "button") && !closed[p.id]) i = 0;
+    else i = (va - vb) / (RES[p.type] ?? 1);
+    if (Math.abs(i) < 1e-6) i = 0;
+    result.current[p.id] = i;
+    const ai = Math.abs(i);
+    if (p.type === "battery" && ai > 3) result.short = true;
+    if (p.type === "lamp") result.lamp[p.id] = Math.min(1, (ai / 0.14) ** 2); // Helligkeit ~ Leistung
+    if (p.type === "led") {
+      result.ledBurnt[p.id] = ai > 0.06;
+      result.ledOn[p.id] = ai > 0.002 && !result.ledBurnt[p.id];
+    }
+    if (p.type === "motor") result.motorOn[p.id] = ai > 0.05;
+    if (p.type === "buzzer") result.buzzerOn[p.id] = ai > 0.01;
+  }
+  return result;
+}
+
+// ───────── Beispiel-Schaltungen ─────────
+let counter = 0;
+const id = () => `p${Date.now().toString(36)}${(counter++).toString(36)}`;
+const P = (type: PartType, ax: number, ay: number, bx?: number, by?: number): Step => ({
+  t: 0,
+  kind: "add",
+  part: { id: id(), type, a: { x: ax, y: ay }, ...(bx !== undefined ? { b: { x: bx, y: by! } } : {}) },
+});
+
+export function exampleCircuits(): { key: string; steps: () => Step[] }[] {
+  return [
+    {
+      key: "exSimple",
+      steps: () => [P("battery", 2, 6, 2, 2), P("wire", 2, 2, 5, 2), P("switch", 5, 2, 8, 2), P("wire", 8, 2, 10, 2), P("lamp", 10, 2, 10, 6), P("wire", 10, 6, 2, 6)],
+    },
+    {
+      key: "exSeries",
+      steps: () => [P("battery", 2, 6, 2, 2), P("lamp", 2, 2, 6, 2), P("lamp", 6, 2, 10, 2), P("wire", 10, 2, 10, 6), P("wire", 10, 6, 2, 6)],
+    },
+    {
+      key: "exParallel",
+      steps: () => [
+        P("battery", 2, 6, 2, 2), P("wire", 2, 2, 6, 2), P("wire", 6, 2, 10, 2), P("lamp", 6, 2, 6, 6), P("lamp", 10, 2, 10, 6),
+        P("wire", 10, 6, 6, 6), P("wire", 6, 6, 2, 6),
+      ],
+    },
+    {
+      key: "exLed",
+      steps: () => [P("battery", 2, 6, 2, 2), P("wire", 2, 2, 4, 2), P("resistor", 4, 2, 7, 2), P("led", 7, 2, 10, 2), P("wire", 10, 2, 10, 6), P("wire", 10, 6, 2, 6)],
+    },
+    {
+      key: "exMotor",
+      steps: () => [P("battery", 2, 6, 2, 2), P("wire", 2, 2, 5, 2), P("button", 5, 2, 8, 2), P("motor", 8, 2, 8, 6), P("wire", 8, 6, 2, 6), P("buzzer", 8, 2, 11, 2), P("wire", 11, 2, 11, 6), P("wire", 11, 6, 8, 6)],
+    },
+    {
+      key: "exArduino",
+      steps: () => [P("arduino", 2, 4), P("wire", 4, 4, 4, 6), P("resistor", 4, 6, 7, 6), P("led", 7, 6, 10, 6), P("wire", 10, 6, 10, 7), P("wire", 10, 7, 2, 7), P("wire", 2, 7, 2, 4)],
+    },
+  ];
+}
+
+export const newPartId = id;

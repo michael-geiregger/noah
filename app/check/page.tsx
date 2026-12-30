@@ -70,7 +70,7 @@ export default function CheckPage() {
       out.push({ label: `${what} (${file})`, ok: exists, detail: exists ? "eingerichtet" : "fehlt", fix: `Supabase → SQL Editor → Inhalt von supabase/${file} einfügen → Run.` });
     }
     // Neueste podcast.sql (Video, Simulation, echtes Experiment)?
-    const pod = await get("/rest/v1/podcast_episodes?select=video_url,simulation,real_youtube&limit=0").catch(() => ({ status: 0, body: null }));
+    const pod = await get("/rest/v1/podcast_episodes?select=video_url,simulation,real_youtube,circuit&limit=0").catch(() => ({ status: 0, body: null }));
     if (out.some((r) => r.label.startsWith("Podcast") && r.ok)) {
       out.push({ label: "Podcast-Video & Experimente (podcast.sql, neue Version)", ok: pod.status === 200, detail: pod.status === 200 ? "eingerichtet" : "fehlt", fix: "Supabase → SQL Editor → Inhalt von supabase/podcast.sql nochmal einfügen → Run." });
     }
