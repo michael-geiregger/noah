@@ -329,3 +329,27 @@ input[type="range"] { padding: 0; accent-color: var(--primary); height: 28px; }
   background: linear-gradient(135deg, var(--primary), var(--accent));
 }
 .episode audio { width: 100%; margin-top: 8px; }
+
+/* 🎛️ Schalter-Panel */
+.switch-panel { position: relative; }
+.switch-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(320px, calc(100vw - 32px));
+  background: var(--surface); border: 2px solid var(--border); border-radius: 16px; box-shadow: var(--shadow);
+  padding: 12px; display: flex; flex-direction: column; gap: 12px;
+}
+.switch-row { display: flex; align-items: center; gap: 10px; }
+.toggle {
+  position: relative; flex-shrink: 0; width: 66px; height: 32px; border-radius: 999px; border: 0; cursor: pointer;
+  background: var(--border); color: var(--text); font: inherit; font-size: 0.75rem; font-weight: 800;
+  transition: background 0.15s;
+}
+.toggle.on { background: var(--good); color: #fff; }
+.toggle .knob {
+  position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: left 0.15s;
+}
+.toggle.on .knob { left: 38px; }
+.toggle .toggle-text { position: absolute; top: 50%; transform: translateY(-50%); right: 9px; }
+.toggle.on .toggle-text { right: auto; left: 9px; }
+.toggle:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .toggle, .toggle .knob { transition: none; } }

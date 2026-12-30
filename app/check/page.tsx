@@ -69,6 +69,10 @@ export default function CheckPage() {
       const exists = await tableExists(table).catch(() => false);
       out.push({ label: `${what} (${file})`, ok: exists, detail: exists ? "eingerichtet" : "fehlt", fix: `Supabase → SQL Editor → Inhalt von supabase/${file} einfügen → Run.` });
     }
+    // Spalte "simulation" (experimente.sql): fehlt sie, meldet Supabase Code 42703
+    const col = await get("/rest/v1/videos?select=simulation&limit=0").catch(() => ({ status: 0, body: null }));
+    const colOk = col.status === 200;
+    out.push({ label: "Echte Experimente (experimente.sql)", ok: colOk, detail: colOk ? "eingerichtet" : "fehlt", fix: "Supabase → SQL Editor → Inhalt von supabase/experimente.sql einfügen → Run." });
     setResults(out);
   }, []);
 

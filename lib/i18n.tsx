@@ -642,6 +642,29 @@ const dict = {
     ja: "音声のアップロードはオンラインモードだけ。いまはリンクを使ってね。",
   },
 
+  // Schalter (oben in der Leiste)
+  setTitle: { de: "Schalter", en: "Switches", ja: "スイッチ" },
+  setVideos: { de: "Videos anzeigen", en: "Show videos", ja: "動画を表示" },
+  setVideosSub: { de: "Aus: In der App werden keine Videos gezeigt.", en: "Off: no videos are shown in the app.", ja: "オフ：アプリで動画を表示しません。" },
+  setKids: { de: "Kinder-Version", en: "Kids version", ja: "キッズ版" },
+  setKidsSub: {
+    de: "An: nur die Simulation. Aus (Normal): Simulation und das echte Experiment.",
+    en: "On: simulation only. Off (normal): simulation and the real experiment.",
+    ja: "オン：シミュレーションだけ。オフ（ふつう）：シミュレーションと本物の実験。",
+  },
+  setOn: { de: "An", en: "On", ja: "オン" },
+  setOff: { de: "Aus", en: "Off", ja: "オフ" },
+  videosOff: { de: "Videos sind ausgeschaltet", en: "Videos are switched off", ja: "動画はオフになっています" },
+  videosOffSub: { de: "Du kannst sie oben über 🎛️ wieder einschalten.", en: "You can switch them back on with 🎛️ at the top.", ja: "上の🎛️でまたオンにできるよ。" },
+  videosTurnOn: { de: "Videos einschalten", en: "Switch videos on", ja: "動画をオンにする" },
+  realTitle: { de: "In echt", en: "For real", ja: "本物の実験" },
+  realIntro: { de: "So sieht das Experiment in echt aus – gefilmt von Noah:", en: "This is what the experiment looks like for real – filmed by Noah:", ja: "本物の実験はこんなかんじ。ノアがさつえいしたよ：" },
+  realNone: { de: "Noah hat dieses Experiment noch nicht in echt gefilmt. Bald! 🎬", en: "Noah hasn't filmed this experiment for real yet. Soon! 🎬", ja: "ノアはまだこの実験をさつえいしていないよ。もうすぐ！🎬" },
+  realVideosOff: { de: "Das Video vom echten Experiment ist ausgeblendet, weil Videos ausgeschaltet sind (🎛️ oben).", en: "The real-experiment video is hidden because videos are switched off (🎛️ at the top).", ja: "動画がオフなので、本物の実験の動画はかくれています（上の🎛️）。" },
+  realSafety: { de: "Echte Experimente nur zusammen mit einem Erwachsenen nachmachen!", en: "Only try real experiments together with an adult!", ja: "本物の実験は、かならず大人といっしょにやろう！" },
+  admSimulation: { de: "Gehört zur Simulation (echtes Experiment)", en: "Belongs to simulation (real experiment)", ja: "どのシミュレーションの実験？" },
+  admSimulationNone: { de: "– keine –", en: "– none –", ja: "– なし –" },
+
   // Rechtliches
   legalTitle: { de: "Rechtliches", en: "Legal", ja: "法的情報" },
 } satisfies Record<string, Tri>;

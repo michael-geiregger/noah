@@ -23,6 +23,8 @@ export type Video = {
   topic?: string | null;
   video_url?: string | null;
   youtube_url?: string | null;
+  /** Video vom echten Experiment zu einer Simulation (rakete, planeten, wippe, stromkreis) */
+  simulation?: string | null;
   published: boolean;
 };
 

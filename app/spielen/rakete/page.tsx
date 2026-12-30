@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/BackLink";
+import { RealExperiment } from "@/components/RealExperiment";
 import { useI18n, type DictKey, type Tri } from "@/lib/i18n";
 import Link from "next/link";
 import { notifyAuthChanged } from "@/lib/adminEvents";
@@ -303,6 +304,7 @@ export default function RocketPage() {
         </div>
         <p className="muted" style={{ margin: 0 }}>💡 {t("rocketExplain")}</p>
       </div>
+      <RealExperiment sim="rakete" />
     </>
   );
 }

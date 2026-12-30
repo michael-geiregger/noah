@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/BackLink";
+import { RealExperiment } from "@/components/RealExperiment";
 import { useI18n, type DictKey } from "@/lib/i18n";
 
 const PLACES: { key: DictKey; g: number; icon: string; sky: string; ground: string }[] = [
@@ -104,6 +105,7 @@ export default function PlanetJump() {
           </div>
         </div>
       </div>
+      <RealExperiment sim="planeten" />
     </>
   );
 }

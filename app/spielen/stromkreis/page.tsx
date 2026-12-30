@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BackLink } from "@/components/BackLink";
+import { RealExperiment } from "@/components/RealExperiment";
 import { useI18n, type Tri } from "@/lib/i18n";
 
 const MATERIALS: { icon: string; name: Tri; conducts: boolean }[] = [
@@ -71,6 +72,7 @@ export default function CircuitPage() {
           ))}
         </div>
       </div>
+      <RealExperiment sim="stromkreis" />
     </>
   );
 }

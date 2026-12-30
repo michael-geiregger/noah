@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { I18nProvider } from "@/lib/i18n";
+import { SettingsProvider } from "@/lib/settings";
 import { TopBar } from "@/components/TopBar";
 import { Footer } from "@/components/Footer";
 
@@ -28,9 +29,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <I18nProvider>
+          <SettingsProvider>
           <TopBar />
           <main className="container">{children}</main>
           <Footer />
+          </SettingsProvider>
         </I18nProvider>
       </body>
     </html>
