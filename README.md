@@ -157,5 +157,5 @@ Solange nichts gespeichert ist, zeigt die Seite die Vorlagen mit [PLATZHALTERN].
 
 ## Versionsnummer & Was ist neu? 🚀
 Die Startseite zeigt die aktuelle Versionsnummer, ein Klick führt zu **/neu** mit dem ganzen Verlauf.
-Bei jedem Update oben in `lib/changelog.ts` einen neuen Eintrag ergänzen – die Nummer auf der Startseite stellt sich
+Große Updates bekommen oben in `lib/changelog.ts` eine neue Version (1.3, 1.4 …), kleine Ergänzungen einen Punkt in der aktuellen Version – die Nummer auf der Startseite stellt sich
 automatisch um, und Besucher sehen ein rotes **NEU**, bis sie den Verlauf angeschaut haben.
