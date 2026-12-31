@@ -154,3 +154,8 @@ Im Admin-Reiter **📄 Rechtliches** (oder auf der Seite Rechtliches über **✏
 Widerrufsbelehrung und Datenschutz als reiner Text bearbeiten. Einmalig nötig: `supabase/rechtliches.sql` in Supabase ausführen.
 Solange nichts gespeichert ist, zeigt die Seite die Vorlagen mit [PLATZHALTERN].
 **🕘 Verlauf:** Jede gespeicherte Fassung wird automatisch mit Datum und E-Mail aufgehoben (die letzten 50 pro Abschnitt, nur für den Admin sichtbar) und lässt sich ansehen und wiederherstellen.
+
+## Versionsnummer & Was ist neu? 🚀
+Die Startseite zeigt die aktuelle Versionsnummer, ein Klick führt zu **/neu** mit dem ganzen Verlauf.
+Bei jedem Update oben in `lib/changelog.ts` einen neuen Eintrag ergänzen – die Nummer auf der Startseite stellt sich
+automatisch um, und Besucher sehen ein rotes **NEU**, bis sie den Verlauf angeschaut haben.
