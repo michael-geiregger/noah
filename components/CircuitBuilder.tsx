@@ -14,6 +14,7 @@ const Y = (p: Pt) => PAD + p.y * CELL;
 export const PART_INFO: Record<PartType, { icon: string; label: DictKey }> = {
   battery: { icon: "🔋", label: "cbBattery" },
   solar: { icon: "☀️", label: "cbSolar" },
+  ac: { icon: "∿", label: "cbAc" },
   wire: { icon: "〰️", label: "cbWire" },
   lamp: { icon: "💡", label: "cbLamp" },
   switch: { icon: "🔘", label: "cbSwitch" },
@@ -26,7 +27,7 @@ export const PART_INFO: Record<PartType, { icon: string; label: DictKey }> = {
   npn: { icon: "⚫", label: "cbNpn" },
   pnp: { icon: "⚫", label: "cbPnp" },
 };
-const TOOLS: PartType[] = ["wire", "battery", "solar", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "npn", "pnp", "arduino"];
+const TOOLS: PartType[] = ["wire", "battery", "ac", "solar", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "npn", "pnp", "arduino"];
 const WIRE_COLORS = ["#d64545", "#2f8fd8", "#1f9d55", "#f08c00", "#7048e8", "#1f2a44"];
 
 type Tool = PartType | "use" | "delete";
@@ -53,6 +54,8 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [clock, setClock] = useState(0);
   const [light, setLight] = useState(100);
+  const [acHz, setAcHz] = useState(0.5);
+  const [acClock, setAcClock] = useState(0);
 
   const raw = useMemo(() => stateAt(circuit, time ?? Infinity), [circuit, time]);
   // Zuschauer können Widerstandswerte zum Ausprobieren ändern (nur bei sich, ohne zu speichern)
@@ -75,7 +78,30 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
   const arduinoHigh = (time !== undefined ? Math.floor(time) : clock) % 2 === 0;
 
   const hasSolar = state.parts.some((p) => p.type === "solar");
-  const sim = useMemo(() => simulate(state.parts, closed, arduinoHigh, light / 100), [state.parts, closed, arduinoHigh, light]);
+  const hasAc = state.parts.some((p) => p.type === "ac");
+  // Wechselstrom in Zeitlupe: eigene Uhr (im Podcast: Videozeit)
+  useEffect(() => {
+    if (!hasAc || time !== undefined) return;
+    let raf = 0;
+    const t0 = performance.now() - acClock * 1000;
+    const tick = () => {
+      setAcClock((performance.now() - t0) / 1000);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasAc, time === undefined]);
+  // Phase fortlaufend, damit ein Wechsel der Geschwindigkeit keinen Sprung macht
+  const phase = useRef({ last: 0, value: 0 });
+  const acSeconds = time ?? acClock;
+  const dt = acSeconds - phase.current.last;
+  phase.current.value = dt >= 0 && dt < 1 ? phase.current.value + dt * acHz : acSeconds * acHz;
+  phase.current.last = acSeconds;
+  const acWave = hasAc ? Math.sin(2 * Math.PI * phase.current.value) : 1;
+  // auf 0,02 runden – spart Rechenarbeit, sieht gleich aus
+  const acKey = Math.round(acWave * 50) / 50;
+  const sim = useMemo(() => simulate(state.parts, closed, arduinoHigh, light / 100, acKey), [state.parts, closed, arduinoHigh, light, acKey]);
 
   const addStep = (s: Step) => onChange?.({ ...circuit, steps: [...circuit.steps, s] });
   const ts = Math.round(recordTime * 10) / 10;
@@ -132,7 +158,7 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
       <g style={{ pointerEvents: editable && tool !== "use" && tool !== "delete" ? "none" : "auto" }}>
         {/* Arduino/Transistoren zuletzt zeichnen, damit Kabel unter dem Gehäuse verschwinden */}
         {[...state.parts.filter((p) => !MULTI_PIN.includes(p.type)), ...state.parts.filter((p) => MULTI_PIN.includes(p.type))].map((p) => (
-          <PartView key={p.id} p={p} sim={sim} selected={p.id === sel} lang={lang} light={light / 100} closed={!!closed[p.id]} arduinoHigh={arduinoHigh} onClick={() => clickPart(p)} onPress={(d) => press(p, d)} />
+          <PartView key={p.id} p={p} sim={sim} selected={p.id === sel} lang={lang} light={light / 100} acWave={acKey} closed={!!closed[p.id]} arduinoHigh={arduinoHigh} onClick={() => clickPart(p)} onPress={(d) => press(p, d)} />
         ))}
       </g>
     </svg>
@@ -147,7 +173,19 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
     </label>
   );
 
-  if (bare) return hasSolar ? <div className="cb-bare">{board}{sunSlider}</div> : board;
+  const acPanel = hasAc && (
+    <div className="cb-ac">
+      <label className="row" style={{ gap: 8, alignItems: "center", flex: "1 1 260px", flexWrap: "nowrap" }}>
+        <span aria-hidden>∿</span>
+        <strong>{t("cbAcSpeed")}</strong>
+        <input type="range" min={0.1} max={3} step={0.1} value={acHz} onChange={(e) => setAcHz(Number(e.target.value))} aria-label={t("cbAcSpeed")} />
+        <span className="muted">{acHz.toLocaleString(lang, { maximumFractionDigits: 1 })} Hz</span>
+      </label>
+      <AcWave wave={acKey} phase={phase.current.value} />
+    </div>
+  );
+
+  if (bare) return hasSolar || hasAc ? <div className="cb-bare">{board}{sunSlider}{acPanel}</div> : board;
 
   return (
     <div className="circuit">
@@ -177,6 +215,7 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
         <p className="muted cb-hint">{tool === "arduino" ? t("cbHintArduino") : tool === "npn" || tool === "pnp" ? t("cbHintTransistor") : first ? t("cbHintSecond") : t("cbHintFirst")}</p>
       )}
       {sunSlider}
+      {acPanel}
       {board}
       {selPart ? (
         <div className="row cb-ohm card-inset">
@@ -211,13 +250,14 @@ function Status({ sim, parts }: { sim: SimResult; parts: Part[] }) {
   return (
     <>
       <p className={`cb-status ${sim.short ? "err" : ""}`}>{msgs.join("  ")}</p>
+      {parts.some((p) => p.type === "ac") && <p className="muted cb-hint" style={{ textAlign: "center" }}>∿ {t("cbAcInfo")}</p>}
       {parts.some((p) => p.type === "solar") && <p className="muted cb-hint" style={{ textAlign: "center" }}>☀️ {t("cbSolarInfo")}</p>}
       {parts.some((p) => p.type === "npn" || p.type === "pnp") && <p className="muted cb-hint" style={{ textAlign: "center" }}>💡 {t("cbTransInfo")}</p>}
     </>
   );
 }
 
-function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lang, light }: { p: Part; sim: SimResult; closed: boolean; arduinoHigh: boolean; onClick: () => void; onPress: (down: boolean) => void; selected?: boolean; lang: string; light: number }) {
+function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lang, light, acWave }: { p: Part; sim: SimResult; closed: boolean; arduinoHigh: boolean; onClick: () => void; onPress: (down: boolean) => void; selected?: boolean; lang: string; light: number; acWave: number }) {
   if (p.type === "arduino") return <ArduinoView p={p} high={arduinoHigh} onClick={onClick} />;
   if (p.type === "npn" || p.type === "pnp") return <TransistorView p={p} on={!!sim.transistorOn[p.id]} burnt={!!sim.transistorBurnt[p.id]} onClick={onClick} />;
   if (!p.b) return null;
@@ -250,7 +290,7 @@ function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lan
       {p.type !== "wire" && (
         <g transform={`translate(${mx} ${my}) rotate(${angle})`}>
           {selected && <rect x={-24} y={-15} width={48} height={30} rx={10} fill="none" stroke="var(--primary)" strokeWidth={3} strokeDasharray="5 4" />}
-          <Symbol type={p.type} sim={sim} id={p.id} closed={closed} ohm={p.ohm} light={light} />
+          <Symbol type={p.type} sim={sim} id={p.id} closed={closed} ohm={p.ohm} light={light} acWave={acWave} color={p.color} />
         </g>
       )}
       {p.type === "resistor" && (() => {
@@ -265,8 +305,24 @@ function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lan
   );
 }
 
-function Symbol({ type, sim, id, closed, ohm, light = 1 }: { type: PartType; sim: SimResult; id: string; closed: boolean; ohm?: number; light?: number }) {
+function Symbol({ type, sim, id, closed, ohm, light = 1, acWave = 1, color }: { type: PartType; sim: SimResult; id: string; closed: boolean; ohm?: number; light?: number; acWave?: number; color?: "red" | "green" }) {
   switch (type) {
+    case "ac": {
+      // Plus und Minus tauschen ständig die Seite – das ist Wechselstrom
+      const pos = acWave >= 0;
+      return (
+        <g>
+          <circle r={17} fill="#fff" stroke="#1f2a44" strokeWidth={2.5} />
+          <path d="M-10,0 C-6,-11 -2,-11 0,0 C2,11 6,11 10,0" fill="none" stroke="#7048e8" strokeWidth={3} strokeLinecap="round" />
+          {Math.abs(acWave) > 0.15 && (
+            <>
+              <text x={-27} y={4} fontSize={12} fontWeight={900} fill={pos ? "#1f2a44" : "#e03131"}>{pos ? "−" : "+"}</text>
+              <text x={20} y={4} fontSize={12} fontWeight={900} fill={pos ? "#e03131" : "#1f2a44"}>{pos ? "+" : "−"}</text>
+            </>
+          )}
+        </g>
+      );
+    }
     case "solar":
       return (
         <g>
@@ -319,8 +375,8 @@ function Symbol({ type, sim, id, closed, ohm, light = 1 }: { type: PartType; sim
       const lvl = sim.ledLevel[id] ?? 0;
       return (
         <g>
-          {on && <circle r={12 + 10 * lvl} fill="#ff6b6b" opacity={0.2 + 0.4 * lvl} />}
-          <polygon points="-9,-10 -9,10 8,0" fill={burnt ? "#868e96" : on ? "#ff3b3b" : "#ffc9c9"} stroke="#1f2a44" strokeWidth={1.5} />
+          {on && <circle r={12 + 10 * lvl} fill={color === "green" ? "#69db7c" : "#ff6b6b"} opacity={0.2 + 0.4 * lvl} />}
+          <polygon points="-9,-10 -9,10 8,0" fill={burnt ? "#868e96" : color === "green" ? (on ? "#2f9e44" : "#b2f2bb") : on ? "#ff3b3b" : "#ffc9c9"} stroke="#1f2a44" strokeWidth={1.5} />
           <line x1={9} y1={-10} x2={9} y2={10} stroke="#1f2a44" strokeWidth={2.5} />
           {burnt && <text x={-8} y={-14} fontSize={14}>💨</text>}
         </g>
@@ -361,6 +417,20 @@ function Symbol({ type, sim, id, closed, ohm, light = 1 }: { type: PartType; sim
     default:
       return null;
   }
+}
+
+/** Kleine Sinuskurve mit Punkt: zeigt, wo die Wechselspannung gerade steht */
+function AcWave({ wave, phase }: { wave: number; phase: number }) {
+  const w = 160, h = 40;
+  const pts = Array.from({ length: 41 }, (_, i) => `${(i / 40) * w},${h / 2 - Math.sin((i / 40) * 2 * Math.PI) * (h / 2 - 4)}`).join(" ");
+  const x = (((phase % 1) + 1) % 1) * w;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden className="cb-ac-wave">
+      <line x1={0} y1={h / 2} x2={w} y2={h / 2} stroke="#adb5bd" strokeDasharray="3 3" />
+      <polyline points={pts} fill="none" stroke="#7048e8" strokeWidth={2} />
+      <circle cx={x} cy={h / 2 - wave * (h / 2 - 4)} r={5} fill={wave >= 0 ? "#e03131" : "#1c7ed6"} />
+    </svg>
+  );
 }
 
 function TransistorView({ p, on, burnt, onClick }: { p: Part; on: boolean; burnt: boolean; onClick: () => void }) {

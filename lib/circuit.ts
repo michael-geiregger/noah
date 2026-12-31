@@ -4,13 +4,13 @@
 export const COLS = 12;
 export const ROWS = 8;
 
-export type PartType = "battery" | "wire" | "lamp" | "switch" | "button" | "led" | "resistor" | "motor" | "buzzer" | "arduino" | "npn" | "pnp" | "solar";
+export type PartType = "battery" | "wire" | "lamp" | "switch" | "button" | "led" | "resistor" | "motor" | "buzzer" | "arduino" | "npn" | "pnp" | "solar" | "ac";
 export type Pt = { x: number; y: number };
 /** Zwei-Pol-Bauteile gehen von a nach b (Batterie: a = Minus, b = Plus; LED: a = Anode/lang, b = Kathode).
  *  Arduino: a = Anker, Pins GND / 5V / D13 liegen rechts daneben.
  *  Transistor (npn/pnp): a = Kollektor, Basis und Emitter rechts daneben
  *  (C-B-E wie BC547/BC557, flache Seite zu dir, Beine nach unten). */
-export type Part = { id: string; type: PartType; a: Pt; b?: Pt; /** Widerstandswert in Ohm (nur Widerstand) */ ohm?: number };
+export type Part = { id: string; type: PartType; a: Pt; b?: Pt; /** Widerstandswert in Ohm (nur Widerstand) */ ohm?: number; /** LED-Farbe */ color?: "red" | "green" };
 
 export type Step =
   | { t: number; kind: "add"; part: Part }
@@ -22,7 +22,7 @@ export type Circuit = { v: 1; steps: Step[] };
 
 export const EMPTY_CIRCUIT: Circuit = { v: 1, steps: [] };
 
-export const TWO_POLE: PartType[] = ["battery", "wire", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "solar"];
+export const TWO_POLE: PartType[] = ["battery", "wire", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "solar", "ac"];
 
 export function arduinoPins(p: Part) {
   return { gnd: p.a, v5: { x: p.a.x + 1, y: p.a.y }, d13: { x: p.a.x + 2, y: p.a.y } };
@@ -80,6 +80,7 @@ export function ohmBands(v: number) {
 // ───────── Elektrik ─────────
 const SOLAR_V = 5; // Leerlaufspannung bei voller Sonne
 const SOLAR_ISC = 0.15; // Kurzschlussstrom bei voller Sonne (A)
+const AC_PEAK = 6; // Scheitelspannung der Wechselstrom-Quelle (ungefährliche Kleinspannung)
 const BAT_V = 4.5;
 const BAT_R = 0.4;
 const LED_VF = 1.9;
@@ -143,7 +144,8 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 /** Berechnet Ströme und Zustände. arduinoHigh = Pin 13 gerade an (blinkt).
  *  Wie auf dem Steckbrett: Landet ein Bein auf der Mitte eines Kabels, ist es dort angeschlossen. */
-export function simulate(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean, light = 1): SimResult {
+/** acWave: Augenblickswert der Wechselspannung, −1 … +1 (sin der Phase) */
+export function simulate(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean, light = 1, acWave = 1): SimResult {
   const ends = new Set(parts.flatMap(pinsOf).map(key));
   const split: Part[] = [];
   for (const p of parts) {
@@ -162,7 +164,7 @@ export function simulate(parts: Part[], closed: Record<string, boolean>, arduino
     if (cuts.length === 2) split.push(p);
     else for (let i = 0; i < cuts.length - 1; i++) split.push({ ...p, id: `${p.id}#${i}`, a: cuts[i], b: cuts[i + 1] });
   }
-  const r = simulateRaw(split, closed, arduinoHigh, light);
+  const r = simulateRaw(split, closed, arduinoHigh, light, acWave);
   // Teilstücke wieder zum ganzen Kabel zusammenfassen (stärkster Strom zählt für die Anzeige)
   for (const id of Object.keys(r.current)) {
     const hash = id.indexOf("#");
@@ -174,7 +176,9 @@ export function simulate(parts: Part[], closed: Record<string, boolean>, arduino
   return r;
 }
 
-function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean, light: number): SimResult {
+function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean, light: number, acWave: number): SimResult {
+  // Wechselstrom-Quelle (Kleinspannung wie ein Trafo): Spannung schwingt zwischen +6 V und −6 V
+  const acV = AC_PEAK * Math.max(-1, Math.min(1, acWave));
   // Solarpanel: Spannung fast gleich, aber der mögliche Strom wächst mit der Sonne
   const sun = Math.max(0, Math.min(1, light));
   const solarV = SOLAR_V * (0.85 + 0.15 * sun);
@@ -261,6 +265,9 @@ function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh
       if (p.type === "battery") {
         cond(a, b, 1 / BAT_R);
         src(a, b, BAT_V / BAT_R);
+      } else if (p.type === "ac") {
+        cond(a, b, 1 / BAT_R);
+        src(a, b, acV / BAT_R);
       } else if (p.type === "solar") {
         if (solarR < Infinity) {
           cond(a, b, 1 / solarR);
@@ -325,6 +332,7 @@ function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh
     const vb = V[node(p.b)];
     let i = 0;
     if (p.type === "battery") i = BAT_V / BAT_R - (vb - va) / BAT_R; // von − nach + durch die Batterie
+    else if (p.type === "ac") i = acV / BAT_R - (vb - va) / BAT_R;
     else if (p.type === "solar") i = solarR < Infinity ? (solarV - (vb - va)) / solarR : 0;
     else if (p.type === "led") i = ledOn[p.id] ? (va - vb - LED_VF) / LED_R : 0;
     else if ((p.type === "switch" || p.type === "button") && !closed[p.id]) i = 0;
@@ -332,7 +340,7 @@ function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh
     if (Math.abs(i) < 1e-6) i = 0;
     result.current[p.id] = i;
     const ai = Math.abs(i);
-    if (p.type === "battery" && ai > 3) result.short = true;
+    if ((p.type === "battery" || p.type === "ac") && ai > 3) result.short = true;
     if (p.type === "lamp") result.lamp[p.id] = Math.min(1, (ai / 0.14) ** 2); // Helligkeit ~ Leistung
     if (p.type === "led") {
       result.ledBurnt[p.id] = ai > 0.035; // echte 5-mm-LED: max. ca. 30 mA
@@ -402,6 +410,24 @@ export function exampleCircuits(): { key: string; steps: () => Step[] }[] {
         P("solar", 2, 6, 2, 2), P("wire", 2, 2, 4, 2), P("resistor", 4, 2, 4, 4), P("led", 4, 4, 4, 6),
         P("switch", 4, 2, 7, 2), P("motor", 7, 2, 7, 6), P("wire", 7, 6, 2, 6),
       ],
+    },
+    {
+      // Wechselstrom: zwei LEDs gegeneinander – sie leuchten abwechselnd, je nach Stromrichtung
+      key: "exAc",
+      steps: () => {
+        const s = [
+          P("ac", 2, 6, 2, 2), P("wire", 2, 2, 5, 2), P("resistor", 5, 2, 8, 2), P("led", 8, 2, 8, 6),
+          P("wire", 8, 2, 10, 2), P("led", 10, 6, 10, 2), P("wire", 10, 6, 8, 6), P("wire", 8, 6, 2, 6),
+        ];
+        const second = s[5];
+        if (second.kind === "add") second.part.color = "green";
+        return s;
+      },
+    },
+    {
+      // Wechselstrom mit Lampe: die Lampe wird in Zeitlupe heller und dunkler
+      key: "exAcLamp",
+      steps: () => [P("ac", 2, 6, 2, 2), P("wire", 2, 2, 6, 2), P("switch", 6, 2, 9, 2), P("lamp", 9, 2, 9, 6), P("wire", 9, 6, 2, 6)],
     },
     {
       key: "exArduino",

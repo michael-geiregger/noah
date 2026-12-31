@@ -115,7 +115,7 @@ Pro Folge stellt Noah im Admin ein: Audio, Podcast-Video (Datei oder YouTube), S
 
 **Stromkreis synchron zum Video:** Ist bei einer Folge „Stromkreis“ gewählt, erscheint im Admin „⚡ Schaltung zur Folge aufnehmen“.
 Noah spielt das Experiment-Video ab und setzt jedes Bauteil (Batterie, Kabel, Lampe, Schalter, Taster, LED, Widerstand,
-Motor, Summer, Solarpanel mit Sonnen-Regler, NPN-/PNP-Transistor, Arduino) genau dann, wenn er es im Video einsteckt – die Videozeit wird gespeichert. Im Podcast baut sich die
+Motor, Summer, Solarpanel mit Sonnen-Regler, Wechselstrom-Quelle (Zeitlupe), NPN-/PNP-Transistor, Arduino) genau dann, wenn er es im Video einsteckt – die Videozeit wird gespeichert. Im Podcast baut sich die
 Schaltung dann im Mini-Bild im gleichen Moment mit auf (auch beim Spulen). Schritte lassen sich in der Liste zeitlich anpassen. Widerstandswerte (10 Ω bis 1 MΩ) sind wählbar – vor dem Stecken beim Werkzeug oder danach mit „Benutzen“ antippen; die Änderung wird als Schritt aufgenommen. Die Farbringe zeigen den echten Farbcode.
 Der Baukasten rechnet echte Stromkreise (Reihe/Parallel, LED-Richtung, Kurzschluss, NPN/PNP-Transistoren (Beine C-B-E wie BC547/BC557) mit Sättigung und Überlastung; ein Bein auf der Mitte eines Kabels ist angeschlossen wie auf dem Steckbrett, Arduino-Pin 13 blinkt): `lib/circuit.ts`.
 

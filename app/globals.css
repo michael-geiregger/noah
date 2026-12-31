@@ -428,3 +428,7 @@ html[data-embed] body { background-image: none; }
 .releases { display: flex; flex-direction: column; gap: 12px; }
 .release ul { margin: 6px 0 0; padding-left: 20px; }
 .release.latest { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+.cb-ac { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; background: #f3f0ff; border: 2px solid #b197fc; border-radius: 12px; padding: 6px 12px; color: #1f2a44; }
+.cb-ac input[type=range] { flex: 1; min-width: 100px; accent-color: #7048e8; }
+.cb-bare .cb-ac { padding: 2px 8px; font-size: 0.8rem; }
+.cb-bare .cb-ac-wave { width: 90px; height: 24px; }
