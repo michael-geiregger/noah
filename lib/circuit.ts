@@ -4,7 +4,7 @@
 export const COLS = 12;
 export const ROWS = 8;
 
-export type PartType = "battery" | "wire" | "lamp" | "switch" | "button" | "led" | "resistor" | "motor" | "buzzer" | "arduino" | "npn" | "pnp";
+export type PartType = "battery" | "wire" | "lamp" | "switch" | "button" | "led" | "resistor" | "motor" | "buzzer" | "arduino" | "npn" | "pnp" | "solar";
 export type Pt = { x: number; y: number };
 /** Zwei-Pol-Bauteile gehen von a nach b (Batterie: a = Minus, b = Plus; LED: a = Anode/lang, b = Kathode).
  *  Arduino: a = Anker, Pins GND / 5V / D13 liegen rechts daneben.
@@ -22,7 +22,7 @@ export type Circuit = { v: 1; steps: Step[] };
 
 export const EMPTY_CIRCUIT: Circuit = { v: 1, steps: [] };
 
-export const TWO_POLE: PartType[] = ["battery", "wire", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer"];
+export const TWO_POLE: PartType[] = ["battery", "wire", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "solar"];
 
 export function arduinoPins(p: Part) {
   return { gnd: p.a, v5: { x: p.a.x + 1, y: p.a.y }, d13: { x: p.a.x + 2, y: p.a.y } };
@@ -78,6 +78,8 @@ export function ohmBands(v: number) {
 }
 
 // ───────── Elektrik ─────────
+const SOLAR_V = 5; // Leerlaufspannung bei voller Sonne
+const SOLAR_ISC = 0.15; // Kurzschlussstrom bei voller Sonne (A)
 const BAT_V = 4.5;
 const BAT_R = 0.4;
 const LED_VF = 1.9;
@@ -141,7 +143,7 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 /** Berechnet Ströme und Zustände. arduinoHigh = Pin 13 gerade an (blinkt).
  *  Wie auf dem Steckbrett: Landet ein Bein auf der Mitte eines Kabels, ist es dort angeschlossen. */
-export function simulate(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean): SimResult {
+export function simulate(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean, light = 1): SimResult {
   const ends = new Set(parts.flatMap(pinsOf).map(key));
   const split: Part[] = [];
   for (const p of parts) {
@@ -160,7 +162,7 @@ export function simulate(parts: Part[], closed: Record<string, boolean>, arduino
     if (cuts.length === 2) split.push(p);
     else for (let i = 0; i < cuts.length - 1; i++) split.push({ ...p, id: `${p.id}#${i}`, a: cuts[i], b: cuts[i + 1] });
   }
-  const r = simulateRaw(split, closed, arduinoHigh);
+  const r = simulateRaw(split, closed, arduinoHigh, light);
   // Teilstücke wieder zum ganzen Kabel zusammenfassen (stärkster Strom zählt für die Anzeige)
   for (const id of Object.keys(r.current)) {
     const hash = id.indexOf("#");
@@ -172,7 +174,11 @@ export function simulate(parts: Part[], closed: Record<string, boolean>, arduino
   return r;
 }
 
-function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean): SimResult {
+function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean, light: number): SimResult {
+  // Solarpanel: Spannung fast gleich, aber der mögliche Strom wächst mit der Sonne
+  const sun = Math.max(0, Math.min(1, light));
+  const solarV = SOLAR_V * (0.85 + 0.15 * sun);
+  const solarR = sun > 0.001 ? solarV / (SOLAR_ISC * sun) : Infinity;
   const idx = new Map<string, number>();
   const node = (p: Pt) => {
     const k = key(p);
@@ -255,6 +261,11 @@ function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh
       if (p.type === "battery") {
         cond(a, b, 1 / BAT_R);
         src(a, b, BAT_V / BAT_R);
+      } else if (p.type === "solar") {
+        if (solarR < Infinity) {
+          cond(a, b, 1 / solarR);
+          src(a, b, solarV / solarR);
+        }
       } else if (p.type === "led") {
         if (ledOn[p.id]) {
           cond(a, b, 1 / LED_R);
@@ -314,6 +325,7 @@ function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh
     const vb = V[node(p.b)];
     let i = 0;
     if (p.type === "battery") i = BAT_V / BAT_R - (vb - va) / BAT_R; // von − nach + durch die Batterie
+    else if (p.type === "solar") i = solarR < Infinity ? (solarV - (vb - va)) / solarR : 0;
     else if (p.type === "led") i = ledOn[p.id] ? (va - vb - LED_VF) / LED_R : 0;
     else if ((p.type === "switch" || p.type === "button") && !closed[p.id]) i = 0;
     else i = (va - vb) / resOf(p);
@@ -381,6 +393,14 @@ export function exampleCircuits(): { key: string; steps: () => Step[] }[] {
       steps: () => [
         P("battery", 9, 7, 9, 4), P("pnp", 4, 4), P("wire", 6, 4, 9, 4), P("resistor", 5, 4, 5, 6), P("button", 5, 6, 5, 7),
         P("wire", 4, 4, 1, 4), P("lamp", 1, 4, 1, 7), P("wire", 1, 7, 9, 7),
+      ],
+    },
+    {
+      // Solar-Ventilator: Motor dreht nur bei genug Sonne, die LED glimmt schon bei wenig
+      key: "exSolar",
+      steps: () => [
+        P("solar", 2, 6, 2, 2), P("wire", 2, 2, 4, 2), P("resistor", 4, 2, 4, 4), P("led", 4, 4, 4, 6),
+        P("switch", 4, 2, 7, 2), P("motor", 7, 2, 7, 6), P("wire", 7, 6, 2, 6),
       ],
     },
     {

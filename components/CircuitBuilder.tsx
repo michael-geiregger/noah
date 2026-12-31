@@ -13,6 +13,7 @@ const Y = (p: Pt) => PAD + p.y * CELL;
 
 export const PART_INFO: Record<PartType, { icon: string; label: DictKey }> = {
   battery: { icon: "🔋", label: "cbBattery" },
+  solar: { icon: "☀️", label: "cbSolar" },
   wire: { icon: "〰️", label: "cbWire" },
   lamp: { icon: "💡", label: "cbLamp" },
   switch: { icon: "🔘", label: "cbSwitch" },
@@ -25,7 +26,7 @@ export const PART_INFO: Record<PartType, { icon: string; label: DictKey }> = {
   npn: { icon: "⚫", label: "cbNpn" },
   pnp: { icon: "⚫", label: "cbPnp" },
 };
-const TOOLS: PartType[] = ["wire", "battery", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "npn", "pnp", "arduino"];
+const TOOLS: PartType[] = ["wire", "battery", "solar", "lamp", "switch", "button", "led", "resistor", "motor", "buzzer", "npn", "pnp", "arduino"];
 const WIRE_COLORS = ["#d64545", "#2f8fd8", "#1f9d55", "#f08c00", "#7048e8", "#1f2a44"];
 
 type Tool = PartType | "use" | "delete";
@@ -51,6 +52,7 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
   const [first, setFirst] = useState<Pt | null>(null);
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [clock, setClock] = useState(0);
+  const [light, setLight] = useState(100);
 
   const raw = useMemo(() => stateAt(circuit, time ?? Infinity), [circuit, time]);
   // Zuschauer können Widerstandswerte zum Ausprobieren ändern (nur bei sich, ohne zu speichern)
@@ -72,7 +74,8 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
   }, [time, state.parts]);
   const arduinoHigh = (time !== undefined ? Math.floor(time) : clock) % 2 === 0;
 
-  const sim = useMemo(() => simulate(state.parts, closed, arduinoHigh), [state.parts, closed, arduinoHigh]);
+  const hasSolar = state.parts.some((p) => p.type === "solar");
+  const sim = useMemo(() => simulate(state.parts, closed, arduinoHigh, light / 100), [state.parts, closed, arduinoHigh, light]);
 
   const addStep = (s: Step) => onChange?.({ ...circuit, steps: [...circuit.steps, s] });
   const ts = Math.round(recordTime * 10) / 10;
@@ -129,13 +132,22 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
       <g style={{ pointerEvents: editable && tool !== "use" && tool !== "delete" ? "none" : "auto" }}>
         {/* Arduino/Transistoren zuletzt zeichnen, damit Kabel unter dem Gehäuse verschwinden */}
         {[...state.parts.filter((p) => !MULTI_PIN.includes(p.type)), ...state.parts.filter((p) => MULTI_PIN.includes(p.type))].map((p) => (
-          <PartView key={p.id} p={p} sim={sim} selected={p.id === sel} lang={lang} closed={!!closed[p.id]} arduinoHigh={arduinoHigh} onClick={() => clickPart(p)} onPress={(d) => press(p, d)} />
+          <PartView key={p.id} p={p} sim={sim} selected={p.id === sel} lang={lang} light={light / 100} closed={!!closed[p.id]} arduinoHigh={arduinoHigh} onClick={() => clickPart(p)} onPress={(d) => press(p, d)} />
         ))}
       </g>
     </svg>
   );
 
-  if (bare) return board;
+  const sunSlider = hasSolar && (
+    <label className="row cb-sun">
+      <span aria-hidden>{light === 0 ? "🌑" : light < 35 ? "⛅" : "☀️"}</span>
+      <strong>{t("cbSun")}</strong>
+      <input type="range" min={0} max={100} step={5} value={light} onChange={(e) => setLight(Number(e.target.value))} aria-label={t("cbSun")} />
+      <span className="muted">{light} %</span>
+    </label>
+  );
+
+  if (bare) return hasSolar ? <div className="cb-bare">{board}{sunSlider}</div> : board;
 
   return (
     <div className="circuit">
@@ -164,6 +176,7 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
       {editable && tool !== "use" && tool !== "delete" && (
         <p className="muted cb-hint">{tool === "arduino" ? t("cbHintArduino") : tool === "npn" || tool === "pnp" ? t("cbHintTransistor") : first ? t("cbHintSecond") : t("cbHintFirst")}</p>
       )}
+      {sunSlider}
       {board}
       {selPart ? (
         <div className="row cb-ohm card-inset">
@@ -198,12 +211,13 @@ function Status({ sim, parts }: { sim: SimResult; parts: Part[] }) {
   return (
     <>
       <p className={`cb-status ${sim.short ? "err" : ""}`}>{msgs.join("  ")}</p>
+      {parts.some((p) => p.type === "solar") && <p className="muted cb-hint" style={{ textAlign: "center" }}>☀️ {t("cbSolarInfo")}</p>}
       {parts.some((p) => p.type === "npn" || p.type === "pnp") && <p className="muted cb-hint" style={{ textAlign: "center" }}>💡 {t("cbTransInfo")}</p>}
     </>
   );
 }
 
-function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lang }: { p: Part; sim: SimResult; closed: boolean; arduinoHigh: boolean; onClick: () => void; onPress: (down: boolean) => void; selected?: boolean; lang: string }) {
+function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lang, light }: { p: Part; sim: SimResult; closed: boolean; arduinoHigh: boolean; onClick: () => void; onPress: (down: boolean) => void; selected?: boolean; lang: string; light: number }) {
   if (p.type === "arduino") return <ArduinoView p={p} high={arduinoHigh} onClick={onClick} />;
   if (p.type === "npn" || p.type === "pnp") return <TransistorView p={p} on={!!sim.transistorOn[p.id]} burnt={!!sim.transistorBurnt[p.id]} onClick={onClick} />;
   if (!p.b) return null;
@@ -236,7 +250,7 @@ function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lan
       {p.type !== "wire" && (
         <g transform={`translate(${mx} ${my}) rotate(${angle})`}>
           {selected && <rect x={-24} y={-15} width={48} height={30} rx={10} fill="none" stroke="var(--primary)" strokeWidth={3} strokeDasharray="5 4" />}
-          <Symbol type={p.type} sim={sim} id={p.id} closed={closed} ohm={p.ohm} />
+          <Symbol type={p.type} sim={sim} id={p.id} closed={closed} ohm={p.ohm} light={light} />
         </g>
       )}
       {p.type === "resistor" && (() => {
@@ -251,8 +265,19 @@ function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lan
   );
 }
 
-function Symbol({ type, sim, id, closed, ohm }: { type: PartType; sim: SimResult; id: string; closed: boolean; ohm?: number }) {
+function Symbol({ type, sim, id, closed, ohm, light = 1 }: { type: PartType; sim: SimResult; id: string; closed: boolean; ohm?: number; light?: number }) {
   switch (type) {
+    case "solar":
+      return (
+        <g>
+          {light > 0 && <rect x={-26} y={-19} width={52} height={38} rx={6} fill="#ffe066" opacity={0.15 + 0.5 * light} />}
+          <rect x={-22} y={-15} width={44} height={30} rx={3} fill="#1c3d7a" stroke="#c0c8d4" strokeWidth={2} />
+          {[-11, 0, 11].map((x) => <line key={x} x1={x} y1={-15} x2={x} y2={15} stroke="#5b8fd6" strokeWidth={1} />)}
+          <line x1={-22} y1={0} x2={22} y2={0} stroke="#5b8fd6" strokeWidth={1} />
+          <text x={-19} y={-4} fontSize={10} fill="#fff" fontWeight={900}>−</text>
+          <text x={14} y={-4} fontSize={10} fill="#ffd43b" fontWeight={900}>+</text>
+        </g>
+      );
     case "battery":
       return (
         <g>
