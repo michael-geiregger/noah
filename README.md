@@ -159,3 +159,8 @@ Solange nichts gespeichert ist, zeigt die Seite die Vorlagen mit [PLATZHALTERN].
 Die Startseite zeigt die aktuelle Versionsnummer, ein Klick führt zu **/neu** mit dem ganzen Verlauf.
 Große Updates bekommen oben in `lib/changelog.ts` eine neue Version (1.3, 1.4 …), kleine Ergänzungen einen Punkt in der aktuellen Version – die Nummer auf der Startseite stellt sich
 automatisch um, und Besucher sehen ein rotes **NEU**, bis sie den Verlauf angeschaut haben.
+
+## Schaltungen speichern 💾
+Im Baukasten: **💾 Speichern** (mit Namen), **📂 Meine Schaltungen** (laden, umbenennen, löschen), automatisches
+Zwischenspeichern beim Bauen. Gespeichert wird im Browser des Geräts (`lib/savedCircuits.ts`); für ein anderes Gerät
+„Als Datei“ herunterladen und dort mit „Datei öffnen“ laden (die Datei wird beim Öffnen geprüft).

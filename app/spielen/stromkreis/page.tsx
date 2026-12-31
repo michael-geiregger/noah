@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircuitBuilder } from "@/components/CircuitBuilder";
 import { EMPTY_CIRCUIT, exampleCircuits, type Circuit } from "@/lib/circuit";
+import { deleteSaved, listSaved, readCurrent, readDraft, renameSaved, sanitizeCircuit, saveCircuit, writeCurrent, writeDraft, type SavedCircuit } from "@/lib/savedCircuits";
 import { BackLink } from "@/components/BackLink";
 import { useI18n, type Tri } from "@/lib/i18n";
 
@@ -95,23 +96,110 @@ export default function CircuitPage() {
   );
 }
 
-/** Freies Bauen mit Beispielen zum Laden */
+/** Freies Bauen mit Beispielen zum Laden und "Meine Schaltungen" */
 function FreeBuild() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const examples = exampleCircuits();
   const [circuit, setCircuit] = useState<Circuit>(() => ({ v: 1, steps: examples[0].steps() }));
+  const [ready, setReady] = useState(false);
+  const [saved, setSaved] = useState<SavedCircuit[]>([]);
+  const [current, setCurrent] = useState<{ id: string; name: string } | null>(null);
+  const [showList, setShowList] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // Beim Öffnen: zuletzt gebaute Schaltung wiederherstellen
+  useEffect(() => {
+    const draft = readDraft();
+    if (draft && draft.steps.length) {
+      setCircuit(draft);
+      setCurrent(readCurrent());
+    }
+    setSaved(listSaved());
+    setReady(true);
+  }, []);
+  // Automatisch zwischenspeichern
+  useEffect(() => {
+    if (ready) writeDraft(circuit);
+  }, [circuit, ready]);
+  useEffect(() => {
+    if (ready) writeCurrent(current);
+  }, [current, ready]);
+  useEffect(() => {
+    if (!msg) return;
+    const timer = setTimeout(() => setMsg(null), 3500);
+    return () => clearTimeout(timer);
+  }, [msg]);
+
+  const change = (c: Circuit) => setCircuit(c);
+  const isDirty = current ? JSON.stringify(saved.find((s) => s.id === current.id)?.circuit) !== JSON.stringify(circuit) : circuit.steps.length > 0;
+
+  const saveAs = () => {
+    const name = prompt(t("cbSaveName"), current ? `${current.name} 2` : t("cbSaveDefault"));
+    if (name === null) return;
+    const entry = saveCircuit(name, circuit);
+    if (!entry) return setMsg(`⚠️ ${t("cbSaveFull")}`);
+    setCurrent({ id: entry.id, name: entry.name });
+    setSaved(listSaved());
+    setMsg(`✅ ${t("cbSavedOk")}: ${entry.name}`);
+  };
+  const save = () => {
+    if (!current) return saveAs();
+    const entry = saveCircuit(current.name, circuit, current.id);
+    if (!entry) return setMsg(`⚠️ ${t("cbSaveFull")}`);
+    setSaved(listSaved());
+    setMsg(`✅ ${t("cbSavedOk")}: ${entry.name}`);
+  };
+  const load = (s: SavedCircuit) => {
+    if (isDirty && circuit.steps.length && !confirm(t("cbLoadQ"))) return;
+    setCircuit(s.circuit);
+    setCurrent({ id: s.id, name: s.name });
+    setShowList(false);
+  };
+  const exportFile = () => {
+    const blob = new Blob([JSON.stringify({ app: "TPWE-Stromkreis", name: current?.name ?? "Schaltung", ...circuit }, null, 1)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(current?.name ?? "schaltung").replace(/[^\p{L}\p{N}_-]+/gu, "-")}.tpwe.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const importFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      if (f.size > 500_000) throw new Error("zu groß");
+      const raw = JSON.parse(await f.text());
+      const c = sanitizeCircuit(raw);
+      if (!c || !c.steps.length) throw new Error("leer");
+      setCircuit(c);
+      const name = typeof raw.name === "string" ? raw.name.slice(0, 60) : f.name;
+      const entry = saveCircuit(name, c);
+      if (entry) setCurrent({ id: entry.id, name: entry.name });
+      setSaved(listSaved());
+      setMsg(`✅ ${t("cbImported")}: ${name}`);
+    } catch {
+      setMsg(`⚠️ ${t("cbImportBad")}`);
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
   return (
     <div className="card form">
       <div className="row">
         <label className="field" style={{ flex: "1 1 220px" }}>
           📚 {t("cbExamples")}
           <select
-            defaultValue={examples[0].key}
+            value=""
             onChange={(e) => {
               const ex = examples.find((x) => x.key === e.target.value);
-              if (ex) setCircuit({ v: 1, steps: ex.steps() });
+              if (!ex) return;
+              if (isDirty && circuit.steps.length && !confirm(t("cbLoadQ"))) return;
+              setCircuit({ v: 1, steps: ex.steps() });
+              setCurrent(null);
             }}
           >
+            <option value="" disabled>– {t("cbExamples")} –</option>
             {examples.map((ex) => (
               <option key={ex.key} value={ex.key}>
                 {t(ex.key as Parameters<typeof t>[0])}
@@ -119,11 +207,85 @@ function FreeBuild() {
             ))}
           </select>
         </label>
-        <button className="btn secondary small" style={{ alignSelf: "flex-end" }} onClick={() => setCircuit(EMPTY_CIRCUIT)}>
+        <button
+          className="btn secondary small"
+          style={{ alignSelf: "flex-end" }}
+          onClick={() => {
+            if (isDirty && circuit.steps.length && !confirm(t("cbLoadQ"))) return;
+            setCircuit(EMPTY_CIRCUIT);
+            setCurrent(null);
+          }}
+        >
           🧹 {t("cbClear")}
         </button>
       </div>
-      <CircuitBuilder circuit={circuit} editable onChange={setCircuit} />
+
+      <div className="cb-save">
+        <span className="cb-save-name">
+          {current ? <>📄 <strong>{current.name}</strong></> : <span className="muted">📄 {t("cbUnsavedNew")}</span>}
+          {isDirty && circuit.steps.length > 0 && <span className="muted"> • {t("legalUnsaved")}</span>}
+        </span>
+        <span className="row" style={{ gap: 6 }}>
+          <button className="btn small" onClick={save} disabled={!circuit.steps.length}>💾 {t("save")}</button>
+          {current && <button className="btn small secondary" onClick={saveAs}>➕ {t("cbSaveAs")}</button>}
+          <button className="btn small secondary" onClick={() => setShowList(!showList)}>📂 {t("cbMine")} ({saved.length})</button>
+        </span>
+      </div>
+      {msg && <p className="cb-save-msg">{msg}</p>}
+
+      {showList && (
+        <div className="cb-saved-list">
+          {saved.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>{t("cbMineEmpty")}</p>
+          ) : (
+            saved.map((s) => (
+              <div key={s.id} className={`cb-saved ${current?.id === s.id ? "on" : ""}`}>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <strong>{s.name}</strong>
+                  <br />
+                  <span className="muted" style={{ fontSize: "0.8rem" }}>
+                    {new Date(s.savedAt).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" })} · {s.circuit.steps.filter((x) => x.kind === "add").length} {t("cbParts")}
+                  </span>
+                </span>
+                <button className="btn small" onClick={() => load(s)}>📂 {t("cbLoad")}</button>
+                <button
+                  className="btn small secondary"
+                  aria-label={t("cbRename")}
+                  onClick={() => {
+                    const n = prompt(t("cbSaveName"), s.name);
+                    if (n === null) return;
+                    renameSaved(s.id, n);
+                    setSaved(listSaved());
+                    if (current?.id === s.id) setCurrent({ id: s.id, name: n.trim() || s.name });
+                  }}
+                >
+                  ✏️
+                </button>
+                <button
+                  className="btn small secondary"
+                  aria-label={t("del")}
+                  onClick={() => {
+                    if (!confirm(`${t("cbDeleteQ")} „${s.name}“?`)) return;
+                    deleteSaved(s.id);
+                    setSaved(listSaved());
+                    if (current?.id === s.id) setCurrent(null);
+                  }}
+                >
+                  🗑️
+                </button>
+              </div>
+            ))
+          )}
+          <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
+            <button className="btn small secondary" onClick={exportFile} disabled={!circuit.steps.length}>⬇️ {t("cbExport")}</button>
+            <button className="btn small secondary" onClick={() => fileRef.current?.click()}>⬆️ {t("cbImport")}</button>
+            <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => importFile(e.target.files?.[0])} />
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: "0.8rem" }}>💡 {t("cbMineInfo")}</p>
+        </div>
+      )}
+
+      <CircuitBuilder circuit={circuit} editable onChange={change} />
     </div>
   );
 }

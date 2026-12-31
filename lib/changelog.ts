@@ -17,6 +17,7 @@ export const CHANGELOG: Release[] = [
       { de: "NPN- und PNP-Transistoren, Widerstände von 10 Ω bis 1 MΩ mit echten Farbringen", en: "NPN and PNP transistors, resistors from 10 Ω to 1 MΩ with real colour bands", ja: "NPN・PNPトランジスタ、本物のカラーコードの抵抗（10Ω〜1MΩ）" },
       { de: "Solarpanel mit Sonnen-Regler", en: "Solar panel with sun slider", ja: "日光スライダーつきソーラーパネル" },
       { de: "Wechselstrom in Zeitlupe – mit Vorlagen: zwei LEDs blinken abwechselnd, Lampe", en: "AC in slow motion – with templates: two LEDs blink in turn, lamp", ja: "スローの交流（テンプレート：交互に光る2つのLED、電球）" },
+      { de: "Baukasten speichern: „Meine Schaltungen“, automatisches Zwischenspeichern, als Datei auf ein anderes Gerät", en: "Save the kit: “My circuits”, autosave, as a file to another device", ja: "キットを保存：「わたしの回路」、自動保存、ファイルで別の端末へ" },
       { de: "Admin: Rechtliches bearbeiten, mit Versionsverlauf", en: "Admin: edit legal pages, with version history", ja: "管理画面：法的情報の編集と履歴" },
       { de: "Versionsnummer auf der Startseite und diese Seite „Was ist neu?“", en: "Version number on the start page and this “What's new?” page", ja: "トップページのバージョン番号と、この新着情報ページ" },
     ],

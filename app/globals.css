@@ -432,3 +432,9 @@ html[data-embed] body { background-image: none; }
 .cb-ac input[type=range] { flex: 1; min-width: 100px; accent-color: #7048e8; }
 .cb-bare .cb-ac { padding: 2px 8px; font-size: 0.8rem; }
 .cb-bare .cb-ac-wave { width: 90px; height: 24px; }
+.cb-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border: 2px solid var(--border); border-radius: 12px; padding: 8px 12px; }
+.cb-save-name { min-width: 0; overflow-wrap: anywhere; }
+.cb-save-msg { margin: 0; font-weight: 700; }
+.cb-saved-list { display: flex; flex-direction: column; gap: 6px; border: 2px dashed var(--border); border-radius: 12px; padding: 10px; }
+.cb-saved { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
+.cb-saved.on { border-color: var(--primary); }
