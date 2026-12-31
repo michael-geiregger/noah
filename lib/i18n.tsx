@@ -688,9 +688,9 @@ const dict = {
   cbNpn: { de: "NPN-Transistor", en: "NPN transistor", ja: "NPNトランジスタ" },
   cbPnp: { de: "PNP-Transistor", en: "PNP transistor", ja: "PNPトランジスタ" },
   cbHintTransistor: {
-    de: "Tippe, wo der Transistor hin soll – die Beine E (Emitter), B (Basis) und C (Kollektor) kommen nebeneinander, wie beim BC547/BC557.",
-    en: "Tap where the transistor goes – legs E (emitter), B (base) and C (collector) go side by side, like a BC547/BC557.",
-    ja: "トランジスタを置く場所をタップ。E（エミッタ）・B（ベース）・C（コレクタ）の足がならぶよ（BC547/BC557と同じ）。",
+    de: "Tippe, wo der Transistor hin soll – die Beine C (Kollektor), B (Basis) und E (Emitter) kommen nebeneinander – wie beim echten BC547/BC557, wenn die flache Seite zu dir zeigt.",
+    en: "Tap where the transistor goes – legs C (collector), B (base) and E (emitter) go side by side – like a real BC547/BC557 with the flat side facing you.",
+    ja: "トランジスタを置く場所をタップ。C（コレクタ）・B（ベース）・E（エミッタ）の足がならぶよ（平らな面を手前にしたBC547/BC557と同じ）。",
   },
   cbTransBurnt: { de: "Zu viel Strom – der Transistor ist überlastet! Ein Widerstand vor der Basis hilft.", en: "Too much current – the transistor is overloaded! A resistor before the base helps.", ja: "電流が多すぎてトランジスタがこわれそう！ベースの前に抵抗を入れよう。" },
   cbTransInfo: {

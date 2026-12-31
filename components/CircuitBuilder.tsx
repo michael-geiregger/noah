@@ -290,9 +290,9 @@ function Symbol({ type, sim, id, closed }: { type: PartType; sim: SimResult; id:
 
 function TransistorView({ p, on, burnt, onClick }: { p: Part; on: boolean; burnt: boolean; onClick: () => void }) {
   const pins = transistorPins(p);
-  const x0 = X(pins.e) - 16;
+  const x0 = X(pins.c) - 16;
   const w = CELL * 2 + 32;
-  const yb = Y(pins.e) - 16; // Unterkante Gehäuse
+  const yb = Y(pins.c) - 16; // Unterkante Gehäuse
   const yt = yb - 30;
   return (
     <g onClick={onClick} style={{ cursor: "pointer" }} className="cb-part">
@@ -301,9 +301,9 @@ function TransistorView({ p, on, burnt, onClick }: { p: Part; on: boolean; burnt
       <path d={`M${x0},${yb} L${x0},${yt + 14} Q${x0},${yt} ${x0 + 14},${yt} L${x0 + w - 14},${yt} Q${x0 + w},${yt} ${x0 + w},${yt + 14} L${x0 + w},${yb} Z`} fill={burnt ? "#868e96" : "#212529"} />
       <text x={x0 + w / 2} y={yt + 13} fontSize={11} fontWeight={900} fill="#fff" textAnchor="middle">{p.type === "npn" ? "NPN" : "PNP"}</text>
       {[
-        [pins.e, "E"],
-        [pins.b, "B"],
         [pins.c, "C"],
+        [pins.b, "B"],
+        [pins.e, "E"],
       ].map(([pt, label]) => (
         <g key={label as string}>
           <line x1={X(pt as Pt)} y1={yb} x2={X(pt as Pt)} y2={Y(pt as Pt)} stroke="#adb5bd" strokeWidth={3} />

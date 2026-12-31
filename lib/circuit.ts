@@ -8,7 +8,8 @@ export type PartType = "battery" | "wire" | "lamp" | "switch" | "button" | "led"
 export type Pt = { x: number; y: number };
 /** Zwei-Pol-Bauteile gehen von a nach b (Batterie: a = Minus, b = Plus; LED: a = Anode/lang, b = Kathode).
  *  Arduino: a = Anker, Pins GND / 5V / D13 liegen rechts daneben.
- *  Transistor (npn/pnp): a = Emitter, Basis und Kollektor rechts daneben (E-B-C wie BC547/BC557). */
+ *  Transistor (npn/pnp): a = Kollektor, Basis und Emitter rechts daneben
+ *  (C-B-E wie BC547/BC557, flache Seite zu dir, Beine nach unten). */
 export type Part = { id: string; type: PartType; a: Pt; b?: Pt };
 
 export type Step =
@@ -27,7 +28,7 @@ export function arduinoPins(p: Part) {
 }
 
 export function transistorPins(p: Part) {
-  return { e: p.a, b: { x: p.a.x + 1, y: p.a.y }, c: { x: p.a.x + 2, y: p.a.y } };
+  return { c: p.a, b: { x: p.a.x + 1, y: p.a.y }, e: { x: p.a.x + 2, y: p.a.y } };
 }
 
 /** Bauteile mit drei Anschlüssen nebeneinander (werden mit einem Tipp gesetzt) */
@@ -104,8 +105,47 @@ function solveLinear(A: number[][], bVec: number[]) {
   return x;
 }
 
-/** Berechnet Ströme und Zustände. arduinoHigh = Pin 13 gerade an (blinkt). */
+function pinsOf(p: Part): Pt[] {
+  if (p.type === "arduino") return Object.values(arduinoPins(p));
+  if (p.type === "npn" || p.type === "pnp") return Object.values(transistorPins(p));
+  return p.b ? [p.a, p.b] : [p.a];
+}
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+/** Berechnet Ströme und Zustände. arduinoHigh = Pin 13 gerade an (blinkt).
+ *  Wie auf dem Steckbrett: Landet ein Bein auf der Mitte eines Kabels, ist es dort angeschlossen. */
 export function simulate(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean): SimResult {
+  const ends = new Set(parts.flatMap(pinsOf).map(key));
+  const split: Part[] = [];
+  for (const p of parts) {
+    if (p.type !== "wire" || !p.b) {
+      split.push(p);
+      continue;
+    }
+    const dx = p.b.x - p.a.x, dy = p.b.y - p.a.y;
+    const g = gcd(Math.abs(dx), Math.abs(dy));
+    const cuts: Pt[] = [p.a];
+    for (let k = 1; k < g; k++) {
+      const q = { x: p.a.x + (dx / g) * k, y: p.a.y + (dy / g) * k };
+      if (ends.has(key(q))) cuts.push(q);
+    }
+    cuts.push(p.b);
+    if (cuts.length === 2) split.push(p);
+    else for (let i = 0; i < cuts.length - 1; i++) split.push({ ...p, id: `${p.id}#${i}`, a: cuts[i], b: cuts[i + 1] });
+  }
+  const r = simulateRaw(split, closed, arduinoHigh);
+  // Teilstücke wieder zum ganzen Kabel zusammenfassen (stärkster Strom zählt für die Anzeige)
+  for (const id of Object.keys(r.current)) {
+    const hash = id.indexOf("#");
+    if (hash < 0) continue;
+    const orig = id.slice(0, hash);
+    if (Math.abs(r.current[id]) > Math.abs(r.current[orig] ?? 0)) r.current[orig] = r.current[id];
+    delete r.current[id];
+  }
+  return r;
+}
+
+function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh: boolean): SimResult {
   const idx = new Map<string, number>();
   const node = (p: Pt) => {
     const k = key(p);
@@ -303,16 +343,16 @@ export function exampleCircuits(): { key: string; steps: () => Step[] }[] {
       // NPN schaltet "unten": Basis bekommt über Widerstand + Taster Plus
       key: "exNpn",
       steps: () => [
-        P("battery", 1, 4, 1, 7), P("npn", 4, 4), P("wire", 4, 4, 1, 4), P("resistor", 5, 4, 5, 6), P("button", 5, 6, 5, 7),
-        P("wire", 1, 7, 5, 7), P("wire", 6, 4, 9, 4), P("lamp", 9, 4, 9, 7), P("wire", 5, 7, 9, 7),
+        P("battery", 9, 4, 9, 7), P("npn", 4, 4), P("wire", 6, 4, 9, 4), P("resistor", 5, 4, 5, 6), P("button", 5, 6, 5, 7),
+        P("wire", 4, 4, 1, 4), P("lamp", 1, 4, 1, 7), P("wire", 1, 7, 9, 7),
       ],
     },
     {
       // PNP schaltet "oben": Emitter an Plus, Basis bekommt über Widerstand + Taster Minus
       key: "exPnp",
       steps: () => [
-        P("battery", 1, 7, 1, 4), P("pnp", 4, 4), P("wire", 4, 4, 1, 4), P("resistor", 5, 4, 5, 6), P("button", 5, 6, 5, 7),
-        P("wire", 1, 7, 5, 7), P("wire", 6, 4, 9, 4), P("lamp", 9, 4, 9, 7), P("wire", 5, 7, 9, 7),
+        P("battery", 9, 7, 9, 4), P("pnp", 4, 4), P("wire", 6, 4, 9, 4), P("resistor", 5, 4, 5, 6), P("button", 5, 6, 5, 7),
+        P("wire", 4, 4, 1, 4), P("lamp", 1, 4, 1, 7), P("wire", 1, 7, 9, 7),
       ],
     },
     {

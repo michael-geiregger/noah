@@ -117,7 +117,7 @@ Pro Folge stellt Noah im Admin ein: Audio, Podcast-Video (Datei oder YouTube), S
 Noah spielt das Experiment-Video ab und setzt jedes Bauteil (Batterie, Kabel, Lampe, Schalter, Taster, LED, Widerstand,
 Motor, Summer, NPN-/PNP-Transistor, Arduino) genau dann, wenn er es im Video einsteckt – die Videozeit wird gespeichert. Im Podcast baut sich die
 Schaltung dann im Mini-Bild im gleichen Moment mit auf (auch beim Spulen). Schritte lassen sich in der Liste zeitlich anpassen.
-Der Baukasten rechnet echte Stromkreise (Reihe/Parallel, LED-Richtung, Kurzschluss, NPN/PNP-Transistoren mit Sättigung und Überlastung, Arduino-Pin 13 blinkt): `lib/circuit.ts`.
+Der Baukasten rechnet echte Stromkreise (Reihe/Parallel, LED-Richtung, Kurzschluss, NPN/PNP-Transistoren (Beine C-B-E wie BC547/BC557) mit Sättigung und Überlastung; ein Bein auf der Mitte eines Kabels ist angeschlossen wie auf dem Steckbrett, Arduino-Pin 13 blinkt): `lib/circuit.ts`.
 
 ### 5. Funkraum (Video-Calls) einrichten
 1. **Supabase → SQL Editor**: `supabase/funkraum.sql` einfügen → *Run*.
