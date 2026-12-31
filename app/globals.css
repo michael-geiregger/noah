@@ -438,3 +438,6 @@ html[data-embed] body { background-image: none; }
 .cb-saved-list { display: flex; flex-direction: column; gap: 6px; border: 2px dashed var(--border); border-radius: 12px; padding: 10px; }
 .cb-saved { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
 .cb-saved.on { border-color: var(--primary); }
+.cb-color { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 2px solid var(--border); background: var(--surface); color: inherit; font-weight: 700; cursor: pointer; }
+.cb-color.on { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+.cb-color-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #1f2a44; }

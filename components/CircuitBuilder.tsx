@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { arduinoPins, COLS, DEFAULT_OHM, formatOhm, MULTI_PIN, OHM_VALUES, ohmBands, transistorPins, newPartId, ROWS, simulate, stateAt, TWO_POLE, type Circuit, type Part, type PartType, type Pt, type SimResult, type Step } from "@/lib/circuit";
+import { arduinoPins, COLS, LED_COLORS, LED_PAINT, type LedColor, DEFAULT_OHM, formatOhm, MULTI_PIN, OHM_VALUES, ohmBands, transistorPins, newPartId, ROWS, simulate, stateAt, TWO_POLE, type Circuit, type Part, type PartType, type Pt, type SimResult, type Step } from "@/lib/circuit";
 import { useI18n, type DictKey } from "@/lib/i18n";
 
 const CELL = 50;
@@ -48,6 +48,7 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
   const { t, lang } = useI18n();
   const [tool, setTool] = useState<Tool>(editable ? "wire" : "use");
   const [newOhm, setNewOhm] = useState(DEFAULT_OHM);
+  const [newColor, setNewColor] = useState<LedColor>("red");
   const [sel, setSel] = useState<string | null>(null);
   const [ohmOverrides, setOhmOverrides] = useState<Record<string, number>>({});
   const [first, setFirst] = useState<Pt | null>(null);
@@ -115,7 +116,7 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
     }
     if (!first) return setFirst(p);
     if (first.x === p.x && first.y === p.y) return setFirst(null);
-    addStep({ t: ts, kind: "add", part: { id: newPartId(), type: tool, a: first, b: p, ...(tool === "resistor" ? { ohm: newOhm } : {}) } });
+    addStep({ t: ts, kind: "add", part: { id: newPartId(), type: tool, a: first, b: p, ...(tool === "resistor" ? { ohm: newOhm } : {}), ...(tool === "led" && newColor !== "red" ? { color: newColor } : {}) } });
     setFirst(null);
   };
 
@@ -211,6 +212,23 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
           </select>
         </label>
       )}
+      {editable && tool === "led" && (
+        <div className="row cb-ohm cb-colors" role="radiogroup" aria-label={t("cbLedColor")} style={{ fontWeight: 800, gap: 6, alignItems: "center" }}>
+          🔺 {t("cbLedColor")}
+          {LED_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={newColor === c}
+              className={`cb-color ${newColor === c ? "on" : ""}`}
+              onClick={() => setNewColor(c)}
+            >
+              <span className="cb-color-dot" style={{ background: LED_PAINT[c][0] }} /> {t(`cbLed_${c}` as Parameters<typeof t>[0])}
+            </button>
+          ))}
+        </div>
+      )}
       {editable && tool !== "use" && tool !== "delete" && (
         <p className="muted cb-hint">{tool === "arduino" ? t("cbHintArduino") : tool === "npn" || tool === "pnp" ? t("cbHintTransistor") : first ? t("cbHintSecond") : t("cbHintFirst")}</p>
       )}
@@ -305,7 +323,7 @@ function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lan
   );
 }
 
-function Symbol({ type, sim, id, closed, ohm, light = 1, acWave = 1, color }: { type: PartType; sim: SimResult; id: string; closed: boolean; ohm?: number; light?: number; acWave?: number; color?: "red" | "green" }) {
+function Symbol({ type, sim, id, closed, ohm, light = 1, acWave = 1, color }: { type: PartType; sim: SimResult; id: string; closed: boolean; ohm?: number; light?: number; acWave?: number; color?: LedColor }) {
   switch (type) {
     case "ac": {
       // Plus und Minus tauschen ständig die Seite – das ist Wechselstrom
@@ -375,8 +393,8 @@ function Symbol({ type, sim, id, closed, ohm, light = 1, acWave = 1, color }: { 
       const lvl = sim.ledLevel[id] ?? 0;
       return (
         <g>
-          {on && <circle r={12 + 10 * lvl} fill={color === "green" ? "#69db7c" : "#ff6b6b"} opacity={0.2 + 0.4 * lvl} />}
-          <polygon points="-9,-10 -9,10 8,0" fill={burnt ? "#868e96" : color === "green" ? (on ? "#2f9e44" : "#b2f2bb") : on ? "#ff3b3b" : "#ffc9c9"} stroke="#1f2a44" strokeWidth={1.5} />
+          {on && <circle r={12 + 10 * lvl} fill={LED_PAINT[color ?? "red"][1]} opacity={0.2 + 0.4 * lvl} />}
+          <polygon points="-9,-10 -9,10 8,0" fill={burnt ? "#868e96" : on ? LED_PAINT[color ?? "red"][0] : LED_PAINT[color ?? "red"][2]} stroke="#1f2a44" strokeWidth={1.5} />
           <line x1={9} y1={-10} x2={9} y2={10} stroke="#1f2a44" strokeWidth={2.5} />
           {burnt && <text x={-8} y={-14} fontSize={14}>💨</text>}
         </g>

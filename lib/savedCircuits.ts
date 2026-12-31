@@ -1,5 +1,5 @@
 // "Meine Schaltungen": gespeicherte Baukasten-Schaltungen auf diesem Gerät (localStorage)
-import { COLS, ROWS, type Circuit, type Part, type PartType, type Step } from "./circuit";
+import { COLS, LED_COLORS, ROWS, type Circuit, type Part, type PartType, type Step } from "./circuit";
 
 export type SavedCircuit = { id: string; name: string; circuit: Circuit; savedAt: string };
 
@@ -25,7 +25,7 @@ export function sanitizeCircuit(raw: unknown): Circuit | null {
       if (!p || !okId(p.id) || !PART_TYPES.includes(p.type) || !okPt(p.a) || (p.b !== undefined && !okPt(p.b))) continue;
       const part: Part = { id: p.id, type: p.type, a: { x: p.a.x, y: p.a.y }, ...(p.b ? { b: { x: p.b.x, y: p.b.y } } : {}) };
       if (typeof p.ohm === "number" && p.ohm >= 1 && p.ohm <= 1e7) part.ohm = p.ohm;
-      if (p.color === "green" || p.color === "red") part.color = p.color;
+      if (p.color && LED_COLORS.includes(p.color)) part.color = p.color;
       steps.push({ t: s.t, kind: "add", part });
     } else if (s.kind === "remove" && okId(s.id)) steps.push({ t: s.t, kind: "remove", id: s.id });
     else if (s.kind === "toggle" && okId(s.id)) steps.push({ t: s.t, kind: "toggle", id: s.id, on: !!s.on });

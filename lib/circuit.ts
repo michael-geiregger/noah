@@ -10,7 +10,16 @@ export type Pt = { x: number; y: number };
  *  Arduino: a = Anker, Pins GND / 5V / D13 liegen rechts daneben.
  *  Transistor (npn/pnp): a = Kollektor, Basis und Emitter rechts daneben
  *  (C-B-E wie BC547/BC557, flache Seite zu dir, Beine nach unten). */
-export type Part = { id: string; type: PartType; a: Pt; b?: Pt; /** Widerstandswert in Ohm (nur Widerstand) */ ohm?: number; /** LED-Farbe */ color?: "red" | "green" };
+export type LedColor = "red" | "green" | "yellow" | "blue";
+export const LED_COLORS: LedColor[] = ["red", "green", "yellow", "blue"];
+/** [Licht beim Leuchten, Glühen, ausgeschaltet] */
+export const LED_PAINT: Record<LedColor, [string, string, string]> = {
+  red: ["#ff3b3b", "#ff6b6b", "#ffc9c9"],
+  green: ["#2f9e44", "#69db7c", "#b2f2bb"],
+  yellow: ["#fab005", "#ffe066", "#fff3bf"],
+  blue: ["#1c7ed6", "#74c0fc", "#d0ebff"],
+};
+export type Part = { id: string; type: PartType; a: Pt; b?: Pt; /** Widerstandswert in Ohm (nur Widerstand) */ ohm?: number; /** LED-Farbe */ color?: LedColor };
 
 export type Step =
   | { t: number; kind: "add"; part: Part }
