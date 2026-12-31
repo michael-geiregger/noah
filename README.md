@@ -153,3 +153,4 @@ npm run dev                  # http://localhost:3000
 Im Admin-Reiter **📄 Rechtliches** (oder auf der Seite Rechtliches über **✏️ Bearbeiten**) lassen sich Impressum, AGB,
 Widerrufsbelehrung und Datenschutz als reiner Text bearbeiten. Einmalig nötig: `supabase/rechtliches.sql` in Supabase ausführen.
 Solange nichts gespeichert ist, zeigt die Seite die Vorlagen mit [PLATZHALTERN].
+**🕘 Verlauf:** Jede gespeicherte Fassung wird automatisch mit Datum und E-Mail aufgehoben (die letzten 50 pro Abschnitt, nur für den Admin sichtbar) und lässt sich ansehen und wiederherstellen.

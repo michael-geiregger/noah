@@ -44,6 +44,7 @@ type Db = {
   codes?: PromoCode[];
   podcast?: PodcastEpisode[];
   legal?: Record<string, string>;
+  legalVersions?: import("../legal").LegalVersion[];
 };
 
 const DEMO_REWARDS: Omit<Reward, "id" | "created_at">[] = [
@@ -191,8 +192,15 @@ export function createLocalApi(): DataApi {
     },
     async saveLegal(key, body) {
       const db = load();
+      if ((db.legal ?? {})[key] === body) return;
       db.legal = { ...(db.legal ?? {}), [key]: body };
+      const v = { id: String(Date.now()) + Math.random().toString(36).slice(2, 6), key, body, created_at: new Date().toISOString(), created_by: "demo" };
+      const all = [v, ...(db.legalVersions ?? [])];
+      db.legalVersions = all.filter((x) => x.key !== key).concat(all.filter((x) => x.key === key).slice(0, 50));
       save(db);
+    },
+    async listLegalVersions() {
+      return [...(load().legalVersions ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
     },
     async listPodcast(includeHidden) {
       return (load().podcast ?? []).filter((e) => includeHidden || e.published).sort(byNewest);

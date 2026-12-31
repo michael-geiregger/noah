@@ -65,6 +65,7 @@ export default function CheckPage() {
       ["promo_codes", "gutschein.sql", "Gutschein-Codes"],
       ["podcast_episodes", "podcast.sql", "Podcast"],
       ["site_texts", "rechtliches.sql", "Rechtliches bearbeiten"],
+      ["site_text_versions", "rechtliches.sql", "Rechtliches: Versionsverlauf"],
     ];
     for (const [table, file, what] of tables) {
       const exists = await tableExists(table).catch(() => false);

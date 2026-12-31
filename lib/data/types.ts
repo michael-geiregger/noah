@@ -203,6 +203,8 @@ export interface DataApi {
   /** Rechtliches: gespeicherte Texte (fehlende Abschnitte = Vorlage verwenden) */
   getLegal(): Promise<import("../legal").LegalTexts>;
   saveLegal(key: import("../legal").LegalKey, body: string): Promise<void>;
+  /** Versionsverlauf (nur Admin), neueste zuerst */
+  listLegalVersions(): Promise<import("../legal").LegalVersion[]>;
   savePodcast(e: Partial<PodcastEpisode>): Promise<void>;
   deletePodcast(id: string): Promise<void>;
 

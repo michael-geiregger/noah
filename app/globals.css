@@ -412,3 +412,6 @@ html[data-embed] body { background-image: none; }
 .cb-sun input[type=range] { flex: 1; min-width: 120px; accent-color: #f59f00; }
 .cb-bare { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 .cb-bare .cb-sun { padding: 2px 8px; font-size: 0.8rem; }
+.legal-history { display: flex; flex-direction: column; gap: 8px; border: 2px dashed var(--border); border-radius: 12px; padding: 10px; }
+.legal-version { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.legal-preview { white-space: pre-wrap; font: inherit; font-size: 0.9rem; margin: 6px 0 0; max-height: 300px; overflow: auto; }

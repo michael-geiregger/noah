@@ -109,6 +109,12 @@ export function createSupabaseApi(url: string, anonKey: string): DataApi {
     async saveLegal(key, body) {
       check(await sb.from("site_texts").upsert({ key, body, updated_at: new Date().toISOString() }));
     },
+    async listLegalVersions() {
+      const { data, error } = await sb.from("site_text_versions").select("*").order("id", { ascending: false }).limit(400);
+      // Verlauf-Tabelle fehlt noch (rechtliches.sql nicht neu ausgeführt) → leerer Verlauf
+      if (error && /site_text_versions|PGRST205|42P01/.test(`${error.message} ${error.code}`)) return [];
+      return (check({ data, error }) ?? []).map((v: { id: number }) => ({ ...v, id: String(v.id) })) as import("../legal").LegalVersion[];
+    },
     async listPodcast(includeHidden) {
       let q = sb.from("podcast_episodes").select("*").order("created_at", { ascending: false });
       if (!includeHidden) q = q.eq("published", true);

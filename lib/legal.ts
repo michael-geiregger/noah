@@ -21,3 +21,6 @@ export const LEGAL_DEFAULTS: Record<LegalKey, string> = {
 };
 
 export const LEGAL_MAX = 20000;
+export const LEGAL_VERSIONS_KEEP = 50;
+
+export type LegalVersion = { id: string; key: LegalKey; body: string; created_at: string; created_by: string };
