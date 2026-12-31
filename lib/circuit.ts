@@ -10,12 +10,13 @@ export type Pt = { x: number; y: number };
  *  Arduino: a = Anker, Pins GND / 5V / D13 liegen rechts daneben.
  *  Transistor (npn/pnp): a = Kollektor, Basis und Emitter rechts daneben
  *  (C-B-E wie BC547/BC557, flache Seite zu dir, Beine nach unten). */
-export type Part = { id: string; type: PartType; a: Pt; b?: Pt };
+export type Part = { id: string; type: PartType; a: Pt; b?: Pt; /** Widerstandswert in Ohm (nur Widerstand) */ ohm?: number };
 
 export type Step =
   | { t: number; kind: "add"; part: Part }
   | { t: number; kind: "toggle"; id: string; on: boolean }
-  | { t: number; kind: "remove"; id: string };
+  | { t: number; kind: "remove"; id: string }
+  | { t: number; kind: "value"; id: string; ohm: number };
 
 export type Circuit = { v: 1; steps: Step[] };
 
@@ -43,6 +44,10 @@ export function stateAt(c: Circuit | null | undefined, t = Infinity) {
     if (s.t > t) break;
     if (s.kind === "add") parts.set(s.part.id, s.part);
     else if (s.kind === "remove") parts.delete(s.id);
+    else if (s.kind === "value") {
+      const p = parts.get(s.id);
+      if (p) parts.set(s.id, { ...p, ohm: s.ohm });
+    }
     else closed[s.id] = s.on;
   }
   return { parts: [...parts.values()], closed };
@@ -50,6 +55,26 @@ export function stateAt(c: Circuit | null | undefined, t = Infinity) {
 
 export function lastStepTime(c: Circuit | null | undefined) {
   return Math.max(0, ...(c?.steps ?? []).map((s) => s.t));
+}
+
+// ───────── Widerstandswerte ─────────
+export const DEFAULT_OHM = 220;
+/** Werte aus einem typischen Elektronik-Bastelset */
+export const OHM_VALUES = [10, 47, 100, 220, 330, 470, 1000, 2200, 4700, 10000, 47000, 100000, 1000000];
+
+export function formatOhm(v: number, lang = "de") {
+  const num = (x: number) => String(Math.round(x * 100) / 100).replace(".", lang === "de" ? "," : ".");
+  if (v >= 1e6) return `${num(v / 1e6)} MΩ`;
+  if (v >= 1000) return `${num(v / 1000)} kΩ`;
+  return `${num(v)} Ω`;
+}
+
+const BAND_COLORS = ["#000000", "#8b4513", "#e03131", "#f76707", "#fcc419", "#2f9e44", "#1c7ed6", "#7048e8", "#868e96", "#ffffff"];
+/** Farbringe wie auf echten Widerständen: 1. Ziffer, 2. Ziffer, Anzahl Nullen (dazu Gold = Toleranz) */
+export function ohmBands(v: number) {
+  const e = Math.max(0, Math.floor(Math.log10(v)) - 1);
+  const two = Math.round(v / 10 ** e);
+  return [BAND_COLORS[Math.floor(two / 10) % 10], BAND_COLORS[two % 10], BAND_COLORS[Math.min(9, e)]];
 }
 
 // ───────── Elektrik ─────────
@@ -70,6 +95,7 @@ const RES: Partial<Record<PartType, number>> = { wire: 0.02, switch: 0.02, butto
 export type SimResult = {
   current: Record<string, number>; // Ampere, positiv = von a nach b
   lamp: Record<string, number>; // Helligkeit 0..1
+  ledLevel: Record<string, number>; // LED-Helligkeit 0..1
   ledOn: Record<string, boolean>;
   ledBurnt: Record<string, boolean>;
   motorOn: Record<string, boolean>;
@@ -79,6 +105,7 @@ export type SimResult = {
   short: boolean;
 };
 
+const resOf = (p: Part) => (p.type === "resistor" ? Math.max(1, p.ohm ?? DEFAULT_OHM) : RES[p.type] ?? 1);
 const key = (p: Pt) => `${p.x},${p.y}`;
 
 function solveLinear(A: number[][], bVec: number[]) {
@@ -162,7 +189,7 @@ function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh
     } else if (p.b) node(p.a), node(p.b);
   }
   const n = idx.size;
-  const result: SimResult = { current: {}, lamp: {}, ledOn: {}, ledBurnt: {}, motorOn: {}, buzzerOn: {}, transistorOn: {}, transistorBurnt: {}, short: false };
+  const result: SimResult = { current: {}, lamp: {}, ledLevel: {}, ledOn: {}, ledBurnt: {}, motorOn: {}, buzzerOn: {}, transistorOn: {}, transistorBurnt: {}, short: false };
   if (!n) return result;
 
   const ledOn: Record<string, boolean> = {};
@@ -236,7 +263,7 @@ function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh
       } else if ((p.type === "switch" || p.type === "button") && !closed[p.id]) {
         // offen: kein Strom
       } else {
-        cond(a, b, 1 / (RES[p.type] ?? 1));
+        cond(a, b, 1 / resOf(p));
       }
     }
     V = solveLinear(G, J);
@@ -289,15 +316,16 @@ function simulateRaw(parts: Part[], closed: Record<string, boolean>, arduinoHigh
     if (p.type === "battery") i = BAT_V / BAT_R - (vb - va) / BAT_R; // von − nach + durch die Batterie
     else if (p.type === "led") i = ledOn[p.id] ? (va - vb - LED_VF) / LED_R : 0;
     else if ((p.type === "switch" || p.type === "button") && !closed[p.id]) i = 0;
-    else i = (va - vb) / (RES[p.type] ?? 1);
+    else i = (va - vb) / resOf(p);
     if (Math.abs(i) < 1e-6) i = 0;
     result.current[p.id] = i;
     const ai = Math.abs(i);
     if (p.type === "battery" && ai > 3) result.short = true;
     if (p.type === "lamp") result.lamp[p.id] = Math.min(1, (ai / 0.14) ** 2); // Helligkeit ~ Leistung
     if (p.type === "led") {
-      result.ledBurnt[p.id] = ai > 0.06;
-      result.ledOn[p.id] = ai > 0.002 && !result.ledBurnt[p.id];
+      result.ledBurnt[p.id] = ai > 0.035; // echte 5-mm-LED: max. ca. 30 mA
+      result.ledOn[p.id] = ai > 0.0002 && !result.ledBurnt[p.id];
+      result.ledLevel[p.id] = result.ledOn[p.id] ? Math.min(1, 0.1 + ai / 0.015) : 0;
     }
     if (p.type === "motor") result.motorOn[p.id] = ai > 0.05;
     if (p.type === "buzzer") result.buzzerOn[p.id] = ai > 0.01;

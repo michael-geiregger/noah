@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { arduinoPins, COLS, MULTI_PIN, transistorPins, newPartId, ROWS, simulate, stateAt, TWO_POLE, type Circuit, type Part, type PartType, type Pt, type SimResult, type Step } from "@/lib/circuit";
+import { arduinoPins, COLS, DEFAULT_OHM, formatOhm, MULTI_PIN, OHM_VALUES, ohmBands, transistorPins, newPartId, ROWS, simulate, stateAt, TWO_POLE, type Circuit, type Part, type PartType, type Pt, type SimResult, type Step } from "@/lib/circuit";
 import { useI18n, type DictKey } from "@/lib/i18n";
 
 const CELL = 50;
@@ -43,13 +43,22 @@ type Props = {
 };
 
 export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChange, bare }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [tool, setTool] = useState<Tool>(editable ? "wire" : "use");
+  const [newOhm, setNewOhm] = useState(DEFAULT_OHM);
+  const [sel, setSel] = useState<string | null>(null);
+  const [ohmOverrides, setOhmOverrides] = useState<Record<string, number>>({});
   const [first, setFirst] = useState<Pt | null>(null);
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [clock, setClock] = useState(0);
 
-  const state = useMemo(() => stateAt(circuit, time ?? Infinity), [circuit, time]);
+  const raw = useMemo(() => stateAt(circuit, time ?? Infinity), [circuit, time]);
+  // Zuschauer können Widerstandswerte zum Ausprobieren ändern (nur bei sich, ohne zu speichern)
+  const state = useMemo(
+    () => ({ ...raw, parts: raw.parts.map((p) => (p.type === "resistor" && ohmOverrides[p.id] ? { ...p, ohm: ohmOverrides[p.id] } : p)) }),
+    [raw, ohmOverrides],
+  );
+  const selPart = state.parts.find((p) => p.id === sel && p.type === "resistor");
   const closed = { ...state.closed, ...overrides };
   // Zeitleisten-Änderung (z. B. Schalter im Video umgelegt) hat Vorrang vor eigenem Klicken
   const closedKey = JSON.stringify(state.closed);
@@ -77,18 +86,24 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
     }
     if (!first) return setFirst(p);
     if (first.x === p.x && first.y === p.y) return setFirst(null);
-    addStep({ t: ts, kind: "add", part: { id: newPartId(), type: tool, a: first, b: p } });
+    addStep({ t: ts, kind: "add", part: { id: newPartId(), type: tool, a: first, b: p, ...(tool === "resistor" ? { ohm: newOhm } : {}) } });
     setFirst(null);
   };
 
   const clickPart = (p: Part) => {
     if (editable && tool === "delete") return addStep({ t: ts, kind: "remove", id: p.id });
+    if (p.type === "resistor" && (tool === "use" || !editable)) setSel(sel === p.id ? null : p.id);
     if (p.type === "switch" && (tool === "use" || !editable)) {
       const on = !closed[p.id];
       if (editable) addStep({ t: ts, kind: "toggle", id: p.id, on });
       else setOverrides((o) => ({ ...o, [p.id]: on }));
     }
   };
+  const setOhm = (id: string, ohm: number) => {
+    if (editable) addStep({ t: ts, kind: "value", id, ohm });
+    else setOhmOverrides((o) => ({ ...o, [id]: ohm }));
+  };
+
   const press = (p: Part, down: boolean) => {
     if (p.type !== "button" || (editable && tool !== "use")) return;
     if (editable) {
@@ -114,7 +129,7 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
       <g style={{ pointerEvents: editable && tool !== "use" && tool !== "delete" ? "none" : "auto" }}>
         {/* Arduino/Transistoren zuletzt zeichnen, damit Kabel unter dem Gehäuse verschwinden */}
         {[...state.parts.filter((p) => !MULTI_PIN.includes(p.type)), ...state.parts.filter((p) => MULTI_PIN.includes(p.type))].map((p) => (
-          <PartView key={p.id} p={p} sim={sim} closed={!!closed[p.id]} arduinoHigh={arduinoHigh} onClick={() => clickPart(p)} onPress={(d) => press(p, d)} />
+          <PartView key={p.id} p={p} sim={sim} selected={p.id === sel} lang={lang} closed={!!closed[p.id]} arduinoHigh={arduinoHigh} onClick={() => clickPart(p)} onPress={(d) => press(p, d)} />
         ))}
       </g>
     </svg>
@@ -136,10 +151,34 @@ export function CircuitBuilder({ circuit, time, editable, recordTime = 0, onChan
           <button type="button" onClick={() => onChange?.({ ...circuit, steps: circuit.steps.slice(0, -1) })} disabled={!circuit.steps.length}>↩️ {t("cbUndo")}</button>
         </div>
       )}
+      {editable && tool === "resistor" && (
+        <label className="row cb-ohm" style={{ fontWeight: 800 }}>
+          ▭ {t("cbOhmNew")}
+          <select value={newOhm} onChange={(e) => setNewOhm(Number(e.target.value))}>
+            {OHM_VALUES.map((v) => (
+              <option key={v} value={v}>{formatOhm(v, lang)}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {editable && tool !== "use" && tool !== "delete" && (
         <p className="muted cb-hint">{tool === "arduino" ? t("cbHintArduino") : tool === "npn" || tool === "pnp" ? t("cbHintTransistor") : first ? t("cbHintSecond") : t("cbHintFirst")}</p>
       )}
       {board}
+      {selPart ? (
+        <div className="row cb-ohm card-inset">
+          <strong>▭ {t("cbResistor")}:</strong>
+          <select value={selPart.ohm ?? DEFAULT_OHM} onChange={(e) => setOhm(selPart.id, Number(e.target.value))} aria-label={t("cbResistor")}>
+            {OHM_VALUES.map((v) => (
+              <option key={v} value={v}>{formatOhm(v, lang)}</option>
+            ))}
+          </select>
+          <span className="muted">⚡ {(Math.abs(sim.current[selPart.id] ?? 0) * 1000).toLocaleString(lang, { maximumFractionDigits: 1 })} mA</span>
+          <button type="button" className="btn small secondary" onClick={() => setSel(null)}>✓</button>
+        </div>
+      ) : (
+        state.parts.some((p) => p.type === "resistor") && (tool === "use" || !editable) && <p className="muted cb-hint" style={{ textAlign: "center" }}>👆 {t("cbOhmTap")}</p>
+      )}
       <Status sim={sim} parts={state.parts} />
     </div>
   );
@@ -164,7 +203,7 @@ function Status({ sim, parts }: { sim: SimResult; parts: Part[] }) {
   );
 }
 
-function PartView({ p, sim, closed, arduinoHigh, onClick, onPress }: { p: Part; sim: SimResult; closed: boolean; arduinoHigh: boolean; onClick: () => void; onPress: (down: boolean) => void }) {
+function PartView({ p, sim, closed, arduinoHigh, onClick, onPress, selected, lang }: { p: Part; sim: SimResult; closed: boolean; arduinoHigh: boolean; onClick: () => void; onPress: (down: boolean) => void; selected?: boolean; lang: string }) {
   if (p.type === "arduino") return <ArduinoView p={p} high={arduinoHigh} onClick={onClick} />;
   if (p.type === "npn" || p.type === "pnp") return <TransistorView p={p} on={!!sim.transistorOn[p.id]} burnt={!!sim.transistorBurnt[p.id]} onClick={onClick} />;
   if (!p.b) return null;
@@ -196,14 +235,23 @@ function PartView({ p, sim, closed, arduinoHigh, onClick, onPress }: { p: Part; 
       <circle cx={x2} cy={y2} r={4} className="cb-end" />
       {p.type !== "wire" && (
         <g transform={`translate(${mx} ${my}) rotate(${angle})`}>
-          <Symbol type={p.type} sim={sim} id={p.id} closed={closed} />
+          {selected && <rect x={-24} y={-15} width={48} height={30} rx={10} fill="none" stroke="var(--primary)" strokeWidth={3} strokeDasharray="5 4" />}
+          <Symbol type={p.type} sim={sim} id={p.id} closed={closed} ohm={p.ohm} />
         </g>
       )}
+      {p.type === "resistor" && (() => {
+        const vertical = Math.abs(Math.abs(angle) - 90) < 30;
+        return (
+          <text x={vertical ? mx + 20 : mx} y={vertical ? my + 4 : my - 13} fontSize={11} fontWeight={800} fill="#1f2a44" textAnchor={vertical ? "start" : "middle"} style={{ pointerEvents: "none" }}>
+            {formatOhm(p.ohm ?? DEFAULT_OHM, lang)}
+          </text>
+        );
+      })()}
     </g>
   );
 }
 
-function Symbol({ type, sim, id, closed }: { type: PartType; sim: SimResult; id: string; closed: boolean }) {
+function Symbol({ type, sim, id, closed, ohm }: { type: PartType; sim: SimResult; id: string; closed: boolean; ohm?: number }) {
   switch (type) {
     case "battery":
       return (
@@ -243,9 +291,10 @@ function Symbol({ type, sim, id, closed }: { type: PartType; sim: SimResult; id:
     case "led": {
       const on = sim.ledOn[id];
       const burnt = sim.ledBurnt[id];
+      const lvl = sim.ledLevel[id] ?? 0;
       return (
         <g>
-          {on && <circle r={20} fill="#ff6b6b" opacity={0.45} />}
+          {on && <circle r={12 + 10 * lvl} fill="#ff6b6b" opacity={0.2 + 0.4 * lvl} />}
           <polygon points="-9,-10 -9,10 8,0" fill={burnt ? "#868e96" : on ? "#ff3b3b" : "#ffc9c9"} stroke="#1f2a44" strokeWidth={1.5} />
           <line x1={9} y1={-10} x2={9} y2={10} stroke="#1f2a44" strokeWidth={2.5} />
           {burnt && <text x={-8} y={-14} fontSize={14}>💨</text>}
@@ -256,9 +305,10 @@ function Symbol({ type, sim, id, closed }: { type: PartType; sim: SimResult; id:
       return (
         <g>
           <rect x={-16} y={-7} width={32} height={14} rx={6} fill="#e9c79a" stroke="#1f2a44" strokeWidth={1.5} />
-          <rect x={-9} y={-7} width={3} height={14} fill="#d64545" />
-          <rect x={-3} y={-7} width={3} height={14} fill="#d64545" />
-          <rect x={3} y={-7} width={3} height={14} fill="#7a4a1f" />
+          {ohmBands(ohm ?? DEFAULT_OHM).map((c, i) => (
+            <rect key={i} x={-11 + i * 6} y={-7} width={3.5} height={14} fill={c} />
+          ))}
+          <rect x={9} y={-7} width={3} height={14} fill="#c9a227" />
         </g>
       );
     case "motor": {
@@ -346,6 +396,7 @@ export function describeStep(s: Step, parts: Map<string, Part>, t: (k: DictKey) 
   const p = parts.get(s.id);
   const name = p ? `${PART_INFO[p.type].icon} ${t(PART_INFO[p.type].label)}` : "?";
   if (s.kind === "remove") return `➖ ${name}`;
+  if (s.kind === "value") return `🎚️ ${name}: ${formatOhm(s.ohm)}`;
   return `🔁 ${name}: ${s.on ? t("setOn") : t("setOff")}`;
 }
 
