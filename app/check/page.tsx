@@ -64,6 +64,7 @@ export default function CheckPage() {
       ["call_requests", "funkraum.sql", "Funkraum"],
       ["promo_codes", "gutschein.sql", "Gutschein-Codes"],
       ["podcast_episodes", "podcast.sql", "Podcast"],
+      ["site_texts", "rechtliches.sql", "Rechtliches bearbeiten"],
     ];
     for (const [table, file, what] of tables) {
       const exists = await tableExists(table).catch(() => false);

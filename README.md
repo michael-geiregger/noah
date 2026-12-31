@@ -20,7 +20,7 @@
 | 📡 Funkraum | DELUXE: Video-Treffen jeden Samstag 13:00–13:30 (Wiener Zeit), Noah ist Chef und kann stummschalten/entfernen |
 | 📞 Privat-Gespräch | DELUXE: nur auf Anfrage – Noah bestätigt und legt die Uhrzeit fest, ein Erwachsener muss dabei sein |
 | 🎟️ Gutschein-Codes | DELUXE kostenlos per Code: Noah erstellt Codes (z. B. „für Oma“, 1× oder mehrfach nutzbar, optional mit Ablaufdatum) |
-| 🔧 Admin | Erfindungen und Videos anlegen, Bestellungen bearbeiten, Kommentare freigeben, Mitglieder verwalten |
+| 🔧 Admin | Erfindungen und Videos anlegen, Bestellungen bearbeiten, Kommentare freigeben, Mitglieder verwalten, Rechtliches (Impressum, AGB, Widerruf, Datenschutz) bearbeiten |
 
 **Frei vs. DELUXE:** Spielen, Shop (ansehen, bestellen, bewerten, kommentieren) und Videos sind für alle frei.
 Nur der DELUXE-Bereich (Funkraum, Professor Zahnrad, Bestenliste, Taler, Pinnwand) ist ohne Bezahlung (einmalig 10,50 €) gesperrt –
@@ -148,3 +148,8 @@ npm run dev                  # http://localhost:3000
 - Texte & Übersetzungen: `lib/i18n.tsx`
 - Neue Simulation: neuen Ordner in `app/spielen/` anlegen und eine Kachel in `app/spielen/page.tsx` ergänzen
 - Datenbank-Zugriff: `lib/data/` (Demo: `local.ts`, Online: `supabase.ts`)
+
+## Rechtliches bearbeiten 📄
+Im Admin-Reiter **📄 Rechtliches** (oder auf der Seite Rechtliches über **✏️ Bearbeiten**) lassen sich Impressum, AGB,
+Widerrufsbelehrung und Datenschutz als reiner Text bearbeiten. Einmalig nötig: `supabase/rechtliches.sql` in Supabase ausführen.
+Solange nichts gespeichert ist, zeigt die Seite die Vorlagen mit [PLATZHALTERN].

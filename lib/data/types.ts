@@ -200,6 +200,9 @@ export interface DataApi {
   deleteVideo(id: string): Promise<void>;
 
   listPodcast(includeHidden?: boolean): Promise<PodcastEpisode[]>;
+  /** Rechtliches: gespeicherte Texte (fehlende Abschnitte = Vorlage verwenden) */
+  getLegal(): Promise<import("../legal").LegalTexts>;
+  saveLegal(key: import("../legal").LegalKey, body: string): Promise<void>;
   savePodcast(e: Partial<PodcastEpisode>): Promise<void>;
   deletePodcast(id: string): Promise<void>;
 

@@ -43,6 +43,7 @@ type Db = {
   calls?: CallRequest[];
   codes?: PromoCode[];
   podcast?: PodcastEpisode[];
+  legal?: Record<string, string>;
 };
 
 const DEMO_REWARDS: Omit<Reward, "id" | "created_at">[] = [
@@ -185,6 +186,14 @@ export function createLocalApi(): DataApi {
       save(db);
     },
 
+    async getLegal() {
+      return { ...(load().legal ?? {}) };
+    },
+    async saveLegal(key, body) {
+      const db = load();
+      db.legal = { ...(db.legal ?? {}), [key]: body };
+      save(db);
+    },
     async listPodcast(includeHidden) {
       return (load().podcast ?? []).filter((e) => includeHidden || e.published).sort(byNewest);
     },

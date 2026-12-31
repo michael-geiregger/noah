@@ -12,8 +12,9 @@ import { AdminMembers } from "./AdminMembers";
 import { AdminDeluxe } from "./AdminDeluxe";
 import { AdminFunk } from "./AdminFunk";
 import { AdminPodcast } from "./AdminPodcast";
+import { AdminLegal } from "./AdminLegal";
 
-type Tab = "products" | "videos" | "podcast" | "orders" | "comments" | "members" | "deluxe" | "funk";
+type Tab = "products" | "videos" | "podcast" | "orders" | "comments" | "members" | "deluxe" | "funk" | "legal";
 
 export default function AdminPage() {
   const { t } = useI18n();
@@ -25,6 +26,11 @@ export default function AdminPage() {
   useEffect(() => {
     api.isAdmin().then(setAdmin).catch(() => setAdmin(false));
   }, [api]);
+  // Direkt-Link auf einen Reiter, z. B. /admin?tab=legal (vom ✏️-Knopf auf "Rechtliches")
+  useEffect(() => {
+    const wanted = new URLSearchParams(location.search).get("tab");
+    if (wanted === "legal") setTab("legal");
+  }, []);
 
   const [remember, setRemember] = useState(false);
   useEffect(() => setRemember(readRemember()), [admin]);
@@ -60,6 +66,7 @@ export default function AdminPage() {
     { key: "members", label: `👥 ${t("tabMembers")}` },
     { key: "deluxe", label: `💎 ${t("tabDeluxe")}` },
     { key: "funk", label: `📡 ${t("tabFunk")}` },
+    { key: "legal", label: `📄 ${t("tabLegal")}` },
   ];
 
   return (
@@ -98,6 +105,7 @@ export default function AdminPage() {
       {tab === "members" && <AdminMembers />}
       {tab === "deluxe" && <AdminDeluxe />}
       {tab === "funk" && <AdminFunk />}
+      {tab === "legal" && <AdminLegal />}
     </>
   );
 }

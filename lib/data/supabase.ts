@@ -99,6 +99,16 @@ export function createSupabaseApi(url: string, anonKey: string): DataApi {
       check(await sb.from("videos").delete().eq("id", id));
     },
 
+    async getLegal() {
+      const { data, error } = await sb.from("site_texts").select("key, body");
+      // Tabelle noch nicht angelegt (rechtliches.sql fehlt) → Vorlagen verwenden
+      if (error && /site_texts|PGRST205|42P01/.test(`${error.message} ${error.code}`)) return {};
+      check({ data, error });
+      return Object.fromEntries((data ?? []).filter((r: { body: string }) => r.body.trim()).map((r: { key: string; body: string }) => [r.key, r.body]));
+    },
+    async saveLegal(key, body) {
+      check(await sb.from("site_texts").upsert({ key, body, updated_at: new Date().toISOString() }));
+    },
     async listPodcast(includeHidden) {
       let q = sb.from("podcast_episodes").select("*").order("created_at", { ascending: false });
       if (!includeHidden) q = q.eq("published", true);
