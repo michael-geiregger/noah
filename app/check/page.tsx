@@ -60,7 +60,7 @@ export default function CheckPage() {
     const tables: [string, string, string][] = [
       ["products", "schema.sql", "Grundlage (Shop, Videos)"],
       ["profiles", "deluxe.sql", "Erfinder-Ausweis & DELUXE"],
-      ["game_results", "extras.sql", "Bestenliste, Taler, Pinnwand, Professor"],
+      ["game_results", "extras.sql", "Bestenliste, Taler, Pinnwand"],
       ["call_requests", "funkraum.sql", "Funkraum"],
       ["promo_codes", "gutschein.sql", "Gutschein-Codes"],
       ["podcast_episodes", "podcast.sql", "Podcast"],

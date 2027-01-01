@@ -524,9 +524,9 @@ const dict = {
 
   // DELUXE-Banner auf der Startseite
   dlxBannerSub: {
-    de: "Funkraum, Professor Zahnrad, Bestenliste, TPWE-Taler & mehr – einmalig 10,50 €",
-    en: "Radio room, Professor Gear, leaderboard, TPWE coins & more – one-time 10.50 €",
-    ja: "無線ルーム・ハグルマ博士・ランキング・TPWEコインなど – 1回10.50ユーロ",
+    de: "Funkraum, Bestenliste, TPWE-Taler & mehr – einmalig 10,50 €",
+    en: "Radio room, leaderboard, TPWE coins & more – one-time 10.50 €",
+    ja: "無線ルーム・ランキング・TPWEコインなど – 1回10.50ユーロ",
   },
   // Funkraum
   frTitle: { de: "TPWE-Funkraum", en: "TPWE radio room", ja: "TPWE無線ルーム" },

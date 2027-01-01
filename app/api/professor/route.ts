@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { PROFESSOR_ENABLED } from "@/lib/features";
 import { canUseDeluxe, ConfigError, json, supabaseAdmin, userFromRequest } from "@/lib/server/deluxe";
 
 export const runtime = "nodejs";
@@ -39,6 +40,7 @@ Sicherheit (sehr wichtig):
 type Turn = { question: string; answer: string };
 
 export async function POST(req: Request) {
+  if (!PROFESSOR_ENABLED) return json({ error: "not-found" }, 404);
   try {
     if (!process.env.ANTHROPIC_API_KEY) throw new ConfigError("ANTHROPIC_API_KEY fehlt");
 

@@ -30,7 +30,7 @@ export const CHANGELOG: Release[] = [
     title: { de: "TPWE DELUXE", en: "TPWE DELUXE", ja: "TPWE DELUXE" },
     items: [
       { de: "Konten, Erfinder-Ausweis und Bezahlung", en: "Accounts, inventor ID card and payment", ja: "アカウント・発明家カード・支払い" },
-      { de: "Bestenliste, Professor Zahnrad, TPWE-Taler und Pinnwand", en: "Leaderboard, Professor Cog, TPWE coins and pinboard", ja: "ランキング・歯車博士・TPWEコイン・掲示板" },
+      { de: "Bestenliste, TPWE-Taler und Pinnwand", en: "Leaderboard, TPWE coins and pinboard", ja: "ランキング・TPWEコイン・掲示板" },
       { de: "Funkraum: Video-Treffen samstags 13:00–13:30 mit Schutzregeln", en: "Radio room: video meetups on Saturdays 13:00–13:30 with safety rules", ja: "無線室：土曜13:00〜13:30のビデオ集会（安全ルールつき）" },
       { de: "DELUXE mit Gutschein-Code freischalten", en: "Unlock DELUXE with a voucher code", ja: "クーポンでDELUXEを開放" },
       { de: "Admin: auf diesem Gerät angemeldet bleiben", en: "Admin: stay signed in on this device", ja: "管理者：この端末でログインしたまま" },

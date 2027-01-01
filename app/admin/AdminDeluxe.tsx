@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PROFESSOR_ENABLED } from "@/lib/features";
 import { getApi, type Challenge, type GameName, type Reward } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
 import { useData } from "@/lib/useData";
@@ -15,7 +16,7 @@ export function AdminDeluxe() {
     { key: "challenges", label: `🎯 ${t("admChallenges")}` },
     { key: "taler", label: `🪙 ${t("admTalerShop")}` },
     { key: "board", label: `📌 ${t("admBoard")}` },
-    { key: "professor", label: `🤖 ${t("admProfessor")}` },
+    ...(PROFESSOR_ENABLED ? [{ key: "professor" as const, label: `🤖 ${t("admProfessor")}` }] : []),
   ];
   return (
     <>

@@ -1,8 +1,10 @@
 "use client";
 
+import { notFound } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DeluxeGate } from "@/components/DeluxeGate";
 import { getApi, type ProfessorTurn } from "@/lib/data";
+import { PROFESSOR_ENABLED } from "@/lib/features";
 import { useI18n, type DictKey, type Tri } from "@/lib/i18n";
 
 const EXAMPLES: Tri[] = [
@@ -14,6 +16,7 @@ const EXAMPLES: Tri[] = [
 
 export default function ProfessorPage() {
   const { t } = useI18n();
+  if (!PROFESSOR_ENABLED) notFound();
   return (
     <DeluxeGate title={t("dlxPerkProf")} icon="🤖">
       <Chat />

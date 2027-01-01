@@ -14,7 +14,7 @@
 | 💎 DELUXE | Einmalig 10,50 € per Karte (Stripe). Jede Zahlung wird in der Datenbank gespeichert |
 | 🪪 Erfinder-Ausweis | Eigenes Konto mit Avatar, Rang, Abzeichen; Raketen-Sterne und Quiz-Bestwert werden gespeichert |
 | 🏆 Bestenliste & Challenge | DELUXE: Ranglisten (Woche/aller Zeiten), Noah legt Wochen-Challenges mit Preis an |
-| 🤖 Professor Zahnrad | DELUXE: kindgerechter KI-Erfinder-Lehrer (Claude), 20 Fragen pro Tag, alle Fragen sieht Noah im Admin |
+| 🤖 Professor Zahnrad | **Pausiert** (ausgeblendet, Schalter in `lib/features.ts`). DELUXE: kindgerechter KI-Erfinder-Lehrer (Claude), 20 Fragen pro Tag, alle Fragen sieht Noah im Admin |
 | 🪙 TPWE-Taler | DELUXE: 1 Taler pro Stern/Quiz-Punkt, im Taler-Shop gegen Noahs Belohnungen tauschen |
 | 📌 Erfinder-Pinnwand | DELUXE: Ideen teilen – jeder Beitrag erscheint erst nach Noahs Freigabe |
 | 📡 Funkraum | DELUXE: Video-Treffen jeden Samstag 13:00–13:30 (Wiener Zeit), Noah ist Chef und kann stummschalten/entfernen |
@@ -23,7 +23,7 @@
 | 🔧 Admin | Erfindungen und Videos anlegen, Bestellungen bearbeiten, Kommentare freigeben, Mitglieder verwalten, Rechtliches (Impressum, AGB, Widerruf, Datenschutz) bearbeiten |
 
 **Frei vs. DELUXE:** Spielen, Shop (ansehen, bestellen, bewerten, kommentieren) und Videos sind für alle frei.
-Nur der DELUXE-Bereich (Funkraum, Professor Zahnrad, Bestenliste, Taler, Pinnwand) ist ohne Bezahlung (einmalig 10,50 €) gesperrt –
+Nur der DELUXE-Bereich (Funkraum, Bestenliste, Taler, Pinnwand) ist ohne Bezahlung (einmalig 10,50 €) gesperrt –
 in der App *und* in der Datenbank. Noah (Admin) kommt immer überall rein.
 
 Dazu: Hell/Dunkel-Modus, Sprachen Deutsch/Englisch/Japanisch, läuft auf Handy, Tablet und PC.
@@ -96,7 +96,7 @@ Vorher die Platzhalter auf `/rechtliches` (Impressum, AGB, Widerruf, Datenschutz
 ### 4. DELUXE-Extras und Bezahlpflicht einrichten
 1. **Supabase → SQL Editor**: `supabase/extras.sql` und `supabase/gutschein.sql` einfügen → *Run* (oder alles auf einmal: `supabase/setup-deluxe.sql`).
    Falls ihr früher `paywall.sql` ausgeführt habt: `supabase/normal-frei.sql` ausführen (macht Shop & Videos wieder für alle frei).
-2. **Professor Zahnrad**: auf <https://platform.claude.com> ein Konto anlegen, Guthaben aufladen
+2. **Professor Zahnrad** (pausiert – nur nötig, wenn er zurückkommen soll): in `lib/features.ts` `PROFESSOR_ENABLED` auf `true` setzen, dann auf <https://platform.claude.com> ein Konto anlegen, Guthaben aufladen
    (z. B. 5 $ reichen für sehr viele Kinderfragen), unter *API Keys* einen Schlüssel erstellen.
    In **Vercel** als `ANTHROPIC_API_KEY` eintragen → *Redeploy*. Am besten dort auch ein monatliches Ausgabenlimit setzen.
 

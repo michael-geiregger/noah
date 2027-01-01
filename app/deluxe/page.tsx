@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { notifyAuthChanged } from "@/lib/adminEvents";
 import { getApi } from "@/lib/data";
+import { PROFESSOR_ENABLED } from "@/lib/features";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { jingle } from "@/lib/sound";
 import { useAccount } from "@/lib/useAccount";
@@ -12,7 +13,7 @@ import { formatPrice } from "@/lib/useData";
 
 const PERKS: { icon: string; title: DictKey; sub: DictKey; href?: string; soon?: boolean }[] = [
   { icon: "🏆", title: "dlxPerkBoard", sub: "dlxPerkBoardSub", href: "/deluxe/bestenliste" },
-  { icon: "🤖", title: "dlxPerkProf", sub: "dlxPerkProfSub", href: "/deluxe/professor" },
+  ...(PROFESSOR_ENABLED ? [{ icon: "🤖", title: "dlxPerkProf", sub: "dlxPerkProfSub", href: "/deluxe/professor" } as const] : []),
   { icon: "🪙", title: "dlxPerkTaler", sub: "dlxPerkTalerSub", href: "/deluxe/taler" },
   { icon: "📌", title: "dlxPerkPinboard", sub: "dlxPerkPinboardSub", href: "/deluxe/pinnwand" },
   { icon: "📡", title: "dlxPerkRadio", sub: "dlxPerkRadioSub", href: "/deluxe/funkraum" },
